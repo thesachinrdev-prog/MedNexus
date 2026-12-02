@@ -9,9 +9,11 @@ import {
   Bed,
   ReceiptIndianRupee,
   BarChart3,
-  Stethoscope,
   FlaskConical,
+  Activity,
+  ShieldCheck,
 } from 'lucide-react';
+
 import mednexusLogo from '../../assets/mednexus-logo.png';
 
 const NAV_LINKS = [
@@ -26,264 +28,612 @@ const NAV_LINKS = [
 const SOLUTION_ITEMS = [
   {
     title: 'Clinical & Patient Care',
-    desc: 'Unified EHR, OP/IP flows & doctor schedules',
-    href: '#modules',
+    desc: 'Unified patient records and doctor management.',
     route: '/patients',
     icon: Users,
+    color: 'bg-teal-50 text-teal-700',
   },
   {
-    title: 'Ward & Bed Telemetry',
-    desc: 'Real-time ICU, general & private ward capacity',
-    href: '#features',
+    title: 'Ward & Bed Management',
+    desc: 'Monitor beds, wards and hospital capacity.',
     route: '/bed-management',
     icon: Bed,
+    color: 'bg-blue-50 text-blue-700',
   },
   {
     title: 'Diagnostics & Pharmacy',
-    desc: 'Lab specimen tracking & batch inventory control',
-    href: '#modules',
+    desc: 'Manage laboratory and pharmacy operations.',
     route: '/laboratory',
     icon: FlaskConical,
+    color: 'bg-violet-50 text-violet-700',
   },
   {
     title: 'Revenue & Analytics',
-    desc: 'Itemized GST billing & executive BI dashboards',
-    href: '#features',
+    desc: 'Billing, financial insights and reports.',
     route: '/billing',
     icon: ReceiptIndianRupee,
+    color: 'bg-amber-50 text-amber-700',
   },
 ];
 
 export default function LandingNavbar() {
   const navigate = useNavigate();
+
   const [scrolled, setScrolled] = useState(false);
   const [activeSection, setActiveSection] = useState('home');
   const [solutionsOpen, setSolutionsOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const dropdownRef = useRef(null);
 
+  const dropdownRef = useRef(null);
+  const mobileRef = useRef(null);
+
+  // Scroll detection and active section tracking
   useEffect(() => {
-    const onScroll = () => {
-      setScrolled(window.scrollY > 20);
-      const sections = ['home', 'about', 'solutions', 'modules', 'features', 'contact'];
-      const scrollPos = window.scrollY + 120;
-      for (let i = sections.length - 1; i >= 0; i -= 1) {
-        const el = document.getElementById(sections[i]);
-        if (el && el.offsetTop <= scrollPos) {
-          setActiveSection(sections[i]);
-          break;
-        }
+    let ticking = false;
+
+    const handleScroll = () => {
+      if (!ticking) {
+        window.requestAnimationFrame(() => {
+          setScrolled(window.scrollY > 30);
+
+          const sections = NAV_LINKS.map((link) => link.id);
+          const scrollPosition = window.scrollY + 180;
+
+          let currentSection = 'home';
+
+          sections.forEach((id) => {
+            const section = document.getElementById(id);
+
+            if (section && section.offsetTop <= scrollPosition) {
+              currentSection = id;
+            }
+          });
+
+          setActiveSection(currentSection);
+          ticking = false;
+        });
+
+        ticking = true;
       }
     };
 
-    const onOutsideClick = (e) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
+    const handleOutsideClick = (event) => {
+      if (
+        dropdownRef.current &&
+        !dropdownRef.current.contains(event.target)
+      ) {
         setSolutionsOpen(false);
       }
+
+      if (
+        mobileRef.current &&
+        !mobileRef.current.contains(event.target)
+      ) {
+        setMobileOpen(false);
+      }
     };
 
-    window.addEventListener('scroll', onScroll, { passive: true });
-    document.addEventListener('mousedown', onOutsideClick);
-    onScroll();
+    const handleEscape = (event) => {
+      if (event.key === 'Escape') {
+        setSolutionsOpen(false);
+        setMobileOpen(false);
+      }
+    };
+
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    document.addEventListener('mousedown', handleOutsideClick);
+    document.addEventListener('keydown', handleEscape);
+
+    handleScroll();
+
     return () => {
-      window.removeEventListener('scroll', onScroll);
-      document.removeEventListener('mousedown', onOutsideClick);
+      window.removeEventListener('scroll', handleScroll);
+      document.removeEventListener('mousedown', handleOutsideClick);
+      document.removeEventListener('keydown', handleEscape);
     };
   }, []);
 
-  const handleAnchorClick = (e, id) => {
-    e.preventDefault();
+  // Smooth section navigation
+  const handleAnchorClick = (event, id) => {
+    event.preventDefault();
+
     setSolutionsOpen(false);
     setMobileOpen(false);
-    const el = document.getElementById(id);
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+    const section = document.getElementById(id);
+
+    if (section) {
+      section.scrollIntoView({
+        behavior: 'smooth',
+        block: 'start',
+      });
     }
   };
 
+  const handleSolutionNavigation = (route) => {
+    setSolutionsOpen(false);
+    setMobileOpen(false);
+    navigate(route);
+  };
+
   return (
-    <header
-      className={`fixed top-0 inset-x-0 z-50 transition-all duration-300 ${
-        scrolled
-          ? 'bg-white/90 backdrop-blur-md border-b border-slate-200/80 shadow-[0_1px_12px_rgba(16,28,44,0.06)]'
-          : 'bg-transparent border-b border-transparent'
-      }`}
-    >
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
-        {/* Left: Logo + Brand + Descriptor */}
-        <a
-          href="#home"
-          onClick={(e) => handleAnchorClick(e, 'home')}
-          className="flex items-center gap-2.5 shrink-0 group"
+    <>
+      {/* NAVBAR */}
+      <header className="fixed top-0 inset-x-0 z-50 px-3 sm:px-5 pt-3">
+
+        <div
+          className={`
+            relative mx-auto max-w-[1380px]
+            rounded-2xl border
+            transition-all duration-500 ease-out
+            ${
+              scrolled
+                ? 'bg-white/90 border-slate-200/80 shadow-[0_12px_40px_rgba(15,23,42,0.09)] backdrop-blur-2xl'
+                : 'bg-white/75 border-white/70 shadow-[0_4px_25px_rgba(15,23,42,0.035)] backdrop-blur-xl'
+            }
+          `}
         >
-          <img
-            src={mednexusLogo}
-            alt="MedNexus Logo"
-            className="w-9 h-9 rounded-xl object-cover shadow-sm ring-1 ring-slate-200/80"
-          />
-          <div className="leading-none">
-            <span className="text-[16px] font-bold tracking-tight text-navy-900 group-hover:text-teal-700 transition-colors">
-              MedNexus
-            </span>
-            <p className="text-[10px] font-medium text-slate-500 mt-0.5">
-              Healthcare Operations Platform
-            </p>
-          </div>
-        </a>
+          <div className="h-[72px] px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-5">
 
-        {/* Center: Desktop Nav Links */}
-        <nav className="hidden lg:flex items-center gap-1" ref={dropdownRef}>
-          {NAV_LINKS.map((link) => {
-            const isActive = activeSection === link.id;
-            if (link.hasDropdown) {
-              return (
-                <div key={link.id} className="relative">
-                  <button
-                    type="button"
-                    onClick={() => setSolutionsOpen((o) => !o)}
-                    className={`inline-flex items-center gap-1 px-3 py-2 rounded-lg text-[13px] font-medium transition-colors ${
-                      isActive
-                        ? 'text-teal-700 bg-teal-50/70'
-                        : 'text-slate-600 hover:text-navy-900 hover:bg-slate-100/70'
-                    }`}
-                  >
-                    {link.label}
-                    <ChevronDown
-                      className={`w-3.5 h-3.5 transition-transform duration-150 ${
-                        solutionsOpen ? 'rotate-180' : ''
-                      }`}
-                    />
-                  </button>
+            {/* BRAND */}
+            <a
+              href="#home"
+              onClick={(e) => handleAnchorClick(e, 'home')}
+              className="flex items-center gap-3 shrink-0 group"
+            >
+              <div className="relative">
+                <img
+                  src={mednexusLogo}
+                  alt="MedNexus"
+                  className="
+                    w-10 h-10 object-cover rounded-xl
+                    transition-transform duration-300
+                    group-hover:scale-105
+                  "
+                />
 
-                  {solutionsOpen && (
-                    <div className="absolute left-1/2 -translate-x-1/2 mt-2 w-[420px] bg-white rounded-2xl border border-slate-200/90 shadow-xl p-3 grid grid-cols-1 gap-1 z-50">
-                      {SOLUTION_ITEMS.map((item) => {
-                        const Icon = item.icon;
-                        return (
-                          <button
-                            key={item.title}
-                            type="button"
-                            onClick={() => {
-                              setSolutionsOpen(false);
-                              navigate(item.route);
-                            }}
-                            className="flex items-start gap-3 p-2.5 rounded-xl hover:bg-slate-50 text-left transition-colors group"
-                          >
-                            <div className="w-9 h-9 rounded-lg bg-teal-50 border border-teal-100 text-teal-700 flex items-center justify-center shrink-0 group-hover:bg-teal-600 group-hover:text-white transition-colors">
-                              <Icon className="w-4 h-4" />
-                            </div>
-                            <div className="min-w-0 flex-1">
-                              <p className="text-xs font-semibold text-ink-primary">{item.title}</p>
-                              <p className="text-[11px] text-slate-500 mt-0.5">{item.desc}</p>
-                            </div>
-                            <ArrowRight className="w-3.5 h-3.5 text-slate-300 group-hover:text-teal-600 mt-1 transition-colors" />
-                          </button>
-                        );
-                      })}
-                      <div className="mt-1 pt-2 border-t border-slate-100 flex items-center justify-between px-2">
-                        <a
-                          href="#solutions"
-                          onClick={(e) => handleAnchorClick(e, 'solutions')}
-                          className="text-[11px] font-semibold text-teal-700 hover:underline"
-                        >
-                          View all solution pillars →
-                        </a>
-                        <Link
-                          to="/analytics"
-                          className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 hover:text-navy-900"
-                        >
-                          <BarChart3 className="w-3 h-3" /> Live Analytics
-                        </Link>
+              </div>
+
+              <div className="leading-none">
+                <span className="
+                  block text-[19px] font-extrabold tracking-[-0.8px]
+                  text-slate-950
+                  group-hover:text-teal-700 transition-colors
+                ">
+                  MedNexus
+                </span>
+
+                <span className="
+                  block text-[9px] font-semibold
+                  tracking-[1.5px] uppercase
+                  text-slate-400 mt-1.5
+                ">
+                  Healthcare Intelligence
+                </span>
+              </div>
+            </a>
+
+            {/* DESKTOP NAVIGATION */}
+            <nav
+              ref={dropdownRef}
+              className="hidden lg:flex items-center gap-1"
+            >
+              {NAV_LINKS.map((link) => {
+                const isActive = activeSection === link.id;
+
+                if (link.hasDropdown) {
+                  return (
+                    <div key={link.id} className="relative">
+
+                      <button
+                        type="button"
+                        onClick={() => setSolutionsOpen((prev) => !prev)}
+                        aria-expanded={solutionsOpen}
+                        className={`
+                          relative inline-flex items-center gap-1.5
+                          px-3.5 py-2.5 rounded-xl
+                          text-[13px] font-semibold
+                          transition-all duration-300
+                          ${
+                            isActive || solutionsOpen
+                              ? 'text-teal-700 bg-teal-50'
+                              : 'text-slate-600 hover:text-slate-950 hover:bg-slate-100/80'
+                          }
+                        `}
+                      >
+                        Solutions
+
+                        <ChevronDown
+                          size={14}
+                          className={`
+                            transition-transform duration-300
+                            ${solutionsOpen ? 'rotate-180' : ''}
+                          `}
+                        />
+                      </button>
+
+                      {/* SOLUTIONS DROPDOWN */}
+                      <div
+                        className={`
+                          absolute top-full left-1/2 -translate-x-1/2
+                          pt-4 w-[440px]
+                          transition-all duration-300 origin-top
+                          ${
+                            solutionsOpen
+                              ? 'opacity-100 translate-y-0 visible scale-100'
+                              : 'opacity-0 -translate-y-2 invisible scale-[0.98]'
+                          }
+                        `}
+                      >
+                        <div className="
+                          bg-white/95 backdrop-blur-2xl
+                          rounded-[22px]
+                          border border-slate-200/80
+                          shadow-[0_24px_70px_rgba(15,23,42,0.14)]
+                          p-3
+                        ">
+
+                          <div className="px-3 pt-2 pb-3">
+                            <p className="
+                              text-[10px] font-bold uppercase
+                              tracking-[1.8px] text-slate-400
+                            ">
+                              Explore Solutions
+                            </p>
+
+                            <p className="
+                              text-[13px] text-slate-600 mt-1
+                            ">
+                              Everything your hospital needs, connected.
+                            </p>
+                          </div>
+
+                          <div className="space-y-1">
+                            {SOLUTION_ITEMS.map((item) => {
+                              const Icon = item.icon;
+
+                              return (
+                                <button
+                                  key={item.title}
+                                  type="button"
+                                  onClick={() =>
+                                    handleSolutionNavigation(item.route)
+                                  }
+                                  className="
+                                    w-full flex items-center gap-3
+                                    p-3 rounded-2xl text-left
+                                    hover:bg-slate-50
+                                    transition-all duration-200
+                                    group
+                                  "
+                                >
+                                  <div className={`
+                                    w-11 h-11 rounded-xl
+                                    flex items-center justify-center
+                                    shrink-0 transition-transform duration-300
+                                    group-hover:scale-105
+                                    ${item.color}
+                                  `}>
+                                    <Icon size={19} />
+                                  </div>
+
+                                  <div className="flex-1 min-w-0">
+                                    <p className="
+                                      text-[13px] font-bold
+                                      text-slate-900
+                                      group-hover:text-teal-700
+                                      transition-colors
+                                    ">
+                                      {item.title}
+                                    </p>
+
+                                    <p className="
+                                      text-[11px] text-slate-500
+                                      mt-1 leading-relaxed
+                                    ">
+                                      {item.desc}
+                                    </p>
+                                  </div>
+
+                                  <ArrowRight
+                                    size={15}
+                                    className="
+                                      text-slate-300
+                                      group-hover:text-teal-600
+                                      group-hover:translate-x-1
+                                      transition-all duration-200
+                                    "
+                                  />
+                                </button>
+                              );
+                            })}
+                          </div>
+
+                          <div className="
+                            mt-2 pt-3 px-3 pb-1
+                            border-t border-slate-100
+                            flex items-center justify-between
+                          ">
+                            <a
+                              href="#solutions"
+                              onClick={(e) =>
+                                handleAnchorClick(e, 'solutions')
+                              }
+                              className="
+                                text-[11px] font-bold text-teal-700
+                                hover:text-teal-800 transition-colors
+                              "
+                            >
+                              View all solutions →
+                            </a>
+
+                            <Link
+                              to="/analytics"
+                              onClick={() => setSolutionsOpen(false)}
+                              className="
+                                flex items-center gap-1.5
+                                text-[11px] font-semibold
+                                text-slate-500 hover:text-slate-900
+                                transition-colors
+                              "
+                            >
+                              <BarChart3 size={13} />
+                              Analytics
+                            </Link>
+                          </div>
+                        </div>
                       </div>
                     </div>
-                  )}
-                </div>
-              );
-            }
+                  );
+                }
 
-            return (
-              <a
-                key={link.id}
-                href={link.href}
-                onClick={(e) => handleAnchorClick(e, link.id)}
-                className={`px-3 py-2 rounded-lg text-[13px] font-medium transition-colors ${
-                  isActive
-                    ? 'text-teal-700 bg-teal-50/70'
-                    : 'text-slate-600 hover:text-navy-900 hover:bg-slate-100/70'
-                }`}
+                return (
+                  <a
+                    key={link.id}
+                    href={link.href}
+                    onClick={(e) =>
+                      handleAnchorClick(e, link.id)
+                    }
+                    className={`
+                      relative px-3.5 py-2.5 rounded-xl
+                      text-[13px] font-semibold
+                      transition-all duration-300
+                      ${
+                        isActive
+                          ? 'text-teal-700 bg-teal-50'
+                          : 'text-slate-600 hover:text-slate-950 hover:bg-slate-100/80'
+                      }
+                    `}
+                  >
+                    {link.label}
+
+                    {isActive && (
+                      <span className="
+                        absolute bottom-0.5 left-1/2
+                        -translate-x-1/2
+                        w-1 h-1 rounded-full bg-teal-600
+                      " />
+                    )}
+                  </a>
+                );
+              })}
+            </nav>
+
+            {/* DESKTOP ACTIONS */}
+            <div className="hidden lg:flex items-center gap-3 shrink-0">
+
+              
+
+              <Link
+                to="/dashboard"
+                className="
+                  group inline-flex items-center gap-2
+                  bg-slate-950 text-white
+                  px-5 py-3 rounded-xl
+                  text-[12px] font-bold
+                  shadow-[0_5px_15px_rgba(15,23,42,0.14)]
+                  hover:bg-teal-700
+                  hover:shadow-[0_8px_24px_rgba(13,148,136,0.22)]
+                  transition-all duration-300
+                "
               >
-                {link.label}
-              </a>
-            );
-          })}
-        </nav>
+                Explore Platform
 
-        {/* Right: Login & Primary CTA */}
-        <div className="hidden lg:flex items-center gap-2.5 shrink-0">
-          <Link
-            to="/dashboard"
-            className="px-3.5 py-2 rounded-lg text-[13px] font-semibold text-navy-900 hover:bg-slate-100/80 transition-colors"
-          >
-            Login
-          </Link>
-          <a
-            href="#modules"
-            onClick={(e) => handleAnchorClick(e, 'modules')}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-[13px] font-semibold bg-navy-900 text-white hover:bg-navy-800 shadow-sm transition-all"
-          >
-            Explore Platform
-            <ArrowRight className="w-3.5 h-3.5" />
-          </a>
-        </div>
+                <ArrowRight
+                  size={14}
+                  className="
+                    transition-transform duration-300
+                    group-hover:translate-x-1
+                  "
+                />
+              </Link>
+            </div>
 
-        {/* Mobile Hamburger */}
-        <button
-          type="button"
-          onClick={() => setMobileOpen((o) => !o)}
-          className="lg:hidden p-2 rounded-lg text-navy-900 hover:bg-slate-100 transition-colors"
-          aria-label="Toggle navigation menu"
-        >
-          {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-        </button>
-      </div>
-
-      {/* Mobile Dropdown Drawer */}
-      {mobileOpen && (
-        <div className="lg:hidden bg-white border-b border-slate-200 shadow-lg px-4 py-4 space-y-3">
-          <div className="grid grid-cols-2 gap-1.5">
-            {NAV_LINKS.map((link) => (
-              <a
-                key={link.id}
-                href={link.href}
-                onClick={(e) => handleAnchorClick(e, link.id)}
-                className={`px-3 py-2 rounded-lg text-xs font-semibold ${
-                  activeSection === link.id
-                    ? 'bg-teal-50 text-teal-700'
-                    : 'text-slate-700 hover:bg-slate-50'
-                }`}
-              >
-                {link.label}
-              </a>
-            ))}
-          </div>
-          <div className="pt-3 border-t border-slate-100 flex items-center gap-2.5">
-            <Link
-              to="/dashboard"
-              onClick={() => setMobileOpen(false)}
-              className="flex-1 py-2.5 text-center rounded-lg border border-slate-200 text-xs font-semibold text-navy-900"
+            {/* MOBILE MENU BUTTON */}
+            <button
+              type="button"
+              onClick={() => setMobileOpen((prev) => !prev)}
+              aria-label="Toggle navigation"
+              aria-expanded={mobileOpen}
+              className="
+                lg:hidden w-10 h-10
+                flex items-center justify-center
+                rounded-xl border border-slate-200
+                text-slate-800 bg-white
+                hover:bg-slate-50
+                transition-all duration-200
+              "
             >
-              Login to Dashboard
-            </Link>
-            <a
-              href="#modules"
-              onClick={(e) => handleAnchorClick(e, 'modules')}
-              className="flex-1 py-2.5 text-center rounded-lg bg-teal-600 text-white text-xs font-semibold"
-            >
-              Explore Platform
-            </a>
+              {mobileOpen ? (
+                <X size={20} />
+              ) : (
+                <Menu size={20} />
+              )}
+            </button>
+          </div>
+
+          {/* MOBILE NAVIGATION */}
+          <div
+            ref={mobileRef}
+            className={`
+              lg:hidden overflow-hidden
+              transition-all duration-500 ease-in-out
+              ${
+                mobileOpen
+                  ? 'max-h-[750px] opacity-100'
+                  : 'max-h-0 opacity-0 pointer-events-none'
+              }
+            `}
+          >
+            <div className="
+              border-t border-slate-100
+              px-4 sm:px-6 py-5
+              bg-white/95 rounded-b-2xl
+            ">
+
+              <div className="space-y-1">
+                {NAV_LINKS.map((link) => {
+                  if (link.hasDropdown) {
+                    return (
+                      <div key={link.id}>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setSolutionsOpen((prev) => !prev)
+                          }
+                          className="
+                            w-full flex items-center justify-between
+                            px-4 py-3 rounded-xl
+                            text-[13px] font-semibold
+                            text-slate-700 hover:bg-slate-50
+                          "
+                        >
+                          Solutions
+
+                          <ChevronDown
+                            size={16}
+                            className={`
+                              transition-transform duration-300
+                              ${solutionsOpen ? 'rotate-180' : ''}
+                            `}
+                          />
+                        </button>
+
+                        <div
+                          className={`
+                            overflow-hidden transition-all duration-300
+                            ${
+                              solutionsOpen
+                                ? 'max-h-[350px] opacity-100'
+                                : 'max-h-0 opacity-0'
+                            }
+                          `}
+                        >
+                          <div className="ml-3 pl-3 border-l border-slate-200 space-y-1 py-1">
+                            {SOLUTION_ITEMS.map((item) => {
+                              const Icon = item.icon;
+
+                              return (
+                                <button
+                                  key={item.title}
+                                  type="button"
+                                  onClick={() =>
+                                    handleSolutionNavigation(item.route)
+                                  }
+                                  className="
+                                    w-full flex items-center gap-3
+                                    px-3 py-2.5 rounded-xl
+                                    text-left hover:bg-slate-50
+                                  "
+                                >
+                                  <Icon
+                                    size={16}
+                                    className="text-teal-700"
+                                  />
+
+                                  <span className="
+                                    text-[12px] font-medium text-slate-700
+                                  ">
+                                    {item.title}
+                                  </span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  }
+
+                  return (
+                    <a
+                      key={link.id}
+                      href={link.href}
+                      onClick={(e) =>
+                        handleAnchorClick(e, link.id)
+                      }
+                      className={`
+                        block px-4 py-3 rounded-xl
+                        text-[13px] font-semibold
+                        transition-colors duration-200
+                        ${
+                          activeSection === link.id
+                            ? 'bg-teal-50 text-teal-700'
+                            : 'text-slate-700 hover:bg-slate-50'
+                        }
+                      `}
+                    >
+                      {link.label}
+                    </a>
+                  );
+                })}
+              </div>
+
+              <div className="
+                grid grid-cols-2 gap-3
+                mt-5 pt-5 border-t border-slate-100
+              ">
+                <Link
+                  to="/dashboard"
+                  onClick={() => setMobileOpen(false)}
+                  className="
+                    flex items-center justify-center
+                    py-3 rounded-xl
+                    border border-slate-200
+                    text-[12px] font-bold text-slate-800
+                    hover:bg-slate-50 transition-colors
+                  "
+                >
+                  Sign in
+                </Link>
+
+                <Link
+                  to="/dashboard"
+                  onClick={() => setMobileOpen(false)}
+                  className="
+                    flex items-center justify-center gap-2
+                    py-3 rounded-xl
+                    bg-slate-950 text-white
+                    text-[12px] font-bold
+                    hover:bg-teal-700 transition-colors
+                  "
+                >
+                  Explore Platform
+                  <ArrowRight size={14} />
+                </Link>
+              </div>
+
+              <div className="
+                flex items-center justify-center gap-2
+                mt-5 text-[10px] font-medium text-slate-400
+              ">
+                <ShieldCheck size={13} className="text-teal-600" />
+                <span>Connected healthcare operations</span>
+              </div>
+            </div>
           </div>
         </div>
-      )}
-    </header>
+      </header>
+    </>
   );
 }
