@@ -383,10 +383,7 @@ export default function LandingFooter() {
           <div className="pt-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-[#64748B]">
               <span>Copyright © {currentYear} MedNexus. All rights reserved.</span>
-              <span className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.03] px-2.5 py-1 text-[11px] font-medium text-[#CBD5E1]">
-                <span className="h-1.5 w-1.5 rounded-full bg-[#16A37A]" />
-                All Modules Operational
-              </span>
+              
             </div>
 
             <div className="flex flex-wrap items-center gap-5 text-xs font-medium text-[#94A3B8]">
