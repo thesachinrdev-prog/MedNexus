@@ -495,6 +495,9 @@ export default function BillingPage() {
           } else if (status === 'partially paid') {
             data.cell.styles.textColor = [13, 148, 136];
             data.cell.styles.fontStyle = 'bold';
+          } else if (status === 'overdue') {
+            data.cell.styles.textColor = [220, 38, 38];
+            data.cell.styles.fontStyle = 'bold';
           }
         }
       },
@@ -1060,6 +1063,7 @@ export default function BillingPage() {
                 <option value="Paid">Paid</option>
                 <option value="Partially Paid">Partially Paid</option>
                 <option value="Pending">Pending</option>
+                <option value="Overdue">Overdue</option>
               </select>
 
               <select

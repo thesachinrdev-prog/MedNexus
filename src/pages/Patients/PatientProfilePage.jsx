@@ -1,5 +1,9 @@
 import React, { useState, useMemo } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useLocation } from 'react-router-dom';
+import dayjs from 'dayjs';
+import jsPDF from 'jspdf';
+import autoTable from 'jspdf-autotable';
+import { motion } from 'framer-motion';
 import {
   ArrowLeft,
   Phone,
@@ -16,42 +20,101 @@ import {
   Pill,
   ReceiptIndianRupee,
   UserCheck,
+  Printer,
+  Stethoscope,
+  Clock,
+  FolderOpen,
+  Download,
 } from 'lucide-react';
 import { useHospital } from '../../context/HospitalContext';
 import Avatar from '../../components/common/Avatar';
 import Badge from '../../components/common/Badge';
+import Button from '../../components/common/Button';
+import Modal from '../../components/common/Modal';
 import EmptyState from '../../components/common/EmptyState';
 import PatientFormModal from '../../components/forms/PatientFormModal';
 import AppointmentFormModal from '../../components/forms/AppointmentFormModal';
 import { calculateAge, formatDate, formatINR } from '../../utils/formatters';
+import { SPRING_SNAPPY, EASE_OUT } from '../../utils/motion';
 
-const TABS = [
-  { id: 'overview', label: 'Personal & Medical', icon: UserCheck },
+const ALL_TABS = [
+  { id: 'overview', label: 'Overview', icon: UserCheck },
+  { id: 'history', label: 'Medical History', icon: HeartPulse },
   { id: 'appointments', label: 'Appointments', icon: CalendarPlus },
-  { id: 'op', label: 'OP Visits', icon: ClipboardList },
-  { id: 'ip', label: 'IP Admissions', icon: BedDouble },
+  { id: 'consultations', label: 'Consultations', icon: Stethoscope },
   { id: 'prescriptions', label: 'Prescriptions', icon: Pill },
-  { id: 'labs', label: 'Lab Reports', icon: FlaskConical },
-  { id: 'billing', label: 'Billing History', icon: ReceiptIndianRupee },
+  { id: 'labs', label: 'Laboratory Reports', icon: FlaskConical },
+  { id: 'admissions', label: 'Admissions', icon: BedDouble },
+  { id: 'billing', label: 'Billing', icon: ReceiptIndianRupee },
+  { id: 'documents', label: 'Documents', icon: FolderOpen },
 ];
 
 export default function PatientProfilePage() {
   const { patientId } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
+  const today = dayjs().format('YYYY-MM-DD');
+
+  const isReceptionist = location.pathname.startsWith('/receptionist');
+  const isDoctor = location.pathname.startsWith('/doctor');
+  const isAdmin = location.pathname.startsWith('/admin');
+  const patientsBase = isDoctor
+    ? '/doctor/patients'
+    : isReceptionist
+      ? '/receptionist/patients'
+      : isAdmin
+        ? '/admin/patients'
+        : '/patients';
+  const ipBase = isReceptionist ? '/receptionist/ip' : isAdmin ? '/admin/ip-management' : '/ip-management';
+  const visibleTabs = isDoctor ? ALL_TABS.filter((t) => t.id !== 'billing') : ALL_TABS;
+
   const {
+    settings,
     patients,
+    doctors,
+    departments,
+    beds,
     appointments,
     opVisits,
     admissions,
     invoices,
     labRequests,
+    prescriptions,
+    procedures,
+    healthMeasurements,
     getDoctorById,
+    updatePatient,
+    registerOPVisit,
+    admitPatient,
+    addToast,
   } = useHospital();
 
   const patient = patients.find((p) => p.id === patientId);
   const [activeTab, setActiveTab] = useState('overview');
   const [editOpen, setEditOpen] = useState(false);
   const [bookAptOpen, setBookAptOpen] = useState(false);
+  const [opOpen, setOpOpen] = useState(false);
+  const [admitOpen, setAdmitOpen] = useState(false);
+
+  const availableBeds = useMemo(
+    () => beds.filter((b) => b.status === 'Available' || b.status === 'Reserved'),
+    [beds]
+  );
+
+  const [opForm, setOpForm] = useState({
+    doctorId: doctors[0]?.id || '',
+    department: doctors[0]?.department || departments[0]?.name || 'General Medicine',
+    symptoms: '',
+  });
+
+  const [admitForm, setAdmitForm] = useState({
+    doctorId: doctors[0]?.id || '',
+    department: doctors[0]?.department || departments[0]?.name || 'General Medicine',
+    bedId: availableBeds[0]?.id || '',
+    expectedDischargeDate: dayjs().add(3, 'day').format('YYYY-MM-DD'),
+    diagnosis: '',
+    admissionReason: '',
+  });
 
   const patientData = useMemo(() => {
     if (!patient) return null;
@@ -60,6 +123,90 @@ export default function PatientProfilePage() {
     const patIp = admissions.filter((a) => a.patientId === patient.id);
     const patInv = invoices.filter((i) => i.patientId === patient.id);
     const patLabs = labRequests.filter((l) => l.patientId === patient.id);
+    const patRx = prescriptions.filter((r) => r.patientId === patient.id);
+    const patProcs = (procedures || []).filter((pr) => pr.patientId === patient.id);
+    const patVitals = (healthMeasurements || [])
+      .filter((m) => m.patientId === patient.id)
+      .sort((a, b) => String(b.date).localeCompare(String(a.date)));
+
+    // Combined consultations from both completed clinical encounters & OP visits
+    const consultations = [
+      ...patOp.map((v) => ({
+        id: v.id,
+        ref: v.opNumber,
+        date: v.visitDate,
+        doctorId: v.doctorId,
+        department: v.department,
+        complaint: v.symptoms,
+        diagnosis: v.diagnosis,
+        notes: v.prescription,
+        followUp: v.followUpDate,
+        vitals: v.vitals || null,
+        source: 'OP Consultation',
+      })),
+      ...patApts
+        .filter((a) => a.clinicalEncounter || a.status === 'Completed')
+        .map((a) => ({
+          id: a.id,
+          ref: a.id,
+          date: a.date,
+          doctorId: a.doctorId,
+          department: a.department,
+          complaint: a.clinicalEncounter?.chiefComplaints || a.reason,
+          diagnosis: a.clinicalEncounter?.diagnosis || a.notes || 'Consultation Completed',
+          notes: a.clinicalEncounter?.observations || a.notes,
+          followUp: a.clinicalEncounter?.followUpDate || '',
+          vitals: a.clinicalEncounter?.vitals || null,
+          source: 'Scheduled Consultation',
+        })),
+    ].sort((a, b) => String(b.date).localeCompare(String(a.date)));
+
+    // Unified chronological medical timeline
+    const timeline = [
+      ...patApts.map((a) => ({
+        id: `tl-apt-${a.id}`,
+        date: a.date,
+        kind: 'Appointment',
+        title: `${a.department} · ${a.type || 'Visit'} (${a.status})`,
+        detail: `${getDoctorById(a.doctorId)?.name || a.doctorId} — ${a.reason}`,
+      })),
+      ...patOp.map((v) => ({
+        id: `tl-op-${v.id}`,
+        date: v.visitDate,
+        kind: 'OP Visit',
+        title: `${v.opNumber} · ${v.diagnosis}`,
+        detail: v.symptoms,
+      })),
+      ...patRx.map((r) => ({
+        id: `tl-rx-${r.id}`,
+        date: r.prescribedDate,
+        kind: 'Prescription',
+        title: `${r.medication} (${r.dosage})`,
+        detail: `${r.frequency} for ${r.duration} · ${getDoctorById(r.doctorId)?.name || ''}`,
+      })),
+      ...patLabs.map((l) => ({
+        id: `tl-lab-${l.id}`,
+        date: l.requestDate,
+        kind: 'Laboratory',
+        title: `${l.testName} (${l.resultStatus})`,
+        detail: `Sample: ${l.sampleStatus} · Status: ${l.testStatus}`,
+      })),
+      ...patIp.map((adm) => ({
+        id: `tl-ip-${adm.id}`,
+        date: adm.admissionDate,
+        kind: 'IP Admission',
+        title: `${adm.ward} Bed ${adm.bedNumber} · ${adm.status}`,
+        detail: adm.diagnosis,
+      })),
+      ...patProcs.map((pr) => ({
+        id: `tl-proc-${pr.id}`,
+        date: pr.date,
+        kind: 'Procedure',
+        title: pr.procedureName,
+        detail: pr.outcome,
+      })),
+    ].sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+
     const totalBilled = patInv.reduce((s, i) => s + (Number(i.totalAmount) || 0), 0);
     const totalPaid = patInv.reduce((s, i) => s + (Number(i.paidAmount) || 0), 0);
 
@@ -69,83 +216,140 @@ export default function PatientProfilePage() {
       patIp,
       patInv,
       patLabs,
+      patRx,
+      patProcs,
+      patVitals,
+      consultations,
+      timeline,
       totalBilled,
       totalPaid,
     };
-  }, [patient, appointments, opVisits, admissions, invoices, labRequests]);
+  }, [patient, appointments, opVisits, admissions, invoices, labRequests, prescriptions, procedures, healthMeasurements, getDoctorById]);
 
   if (!patient) {
     return (
-      <div className="bg-white rounded-xl border border-slate-200 p-8">
+      <div className="bg-white rounded-xl border border-[#E5EDF1] p-8">
         <EmptyState
           title="Patient record not found"
           description="The requested patient ID may have been deleted or does not exist."
           actionLabel="Back to Patients"
-          onAction={() => navigate('/patients')}
+          onAction={() => navigate(patientsBase)}
         />
       </div>
     );
   }
 
+  const handlePrintSummary = () => {
+    const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+    doc.setFillColor(20, 127, 128);
+    doc.rect(0, 0, 210, 28, 'F');
+    doc.setTextColor(255, 255, 255);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(15);
+    doc.text(settings?.hospitalName || 'MedNexus Medical Centre', 14, 12);
+    doc.setFontSize(9);
+    doc.setFont('helvetica', 'normal');
+    doc.text(`PATIENT CLINICAL SUMMARY · ${patient.id} · Generated ${dayjs().format('DD MMM YYYY')}`, 14, 20);
+
+    doc.setTextColor(23, 43, 58);
+    doc.setFontSize(11);
+    doc.setFont('helvetica', 'bold');
+    doc.text(`${patient.fullName} (${calculateAge(patient.dob)} yrs / ${patient.gender} / ${patient.bloodGroup})`, 14, 38);
+    doc.setFontSize(9);
+    doc.setFont('helvetica', 'normal');
+    doc.text(`Contact: ${patient.phone}   |   Status: ${patient.status}`, 14, 44);
+    doc.text(`Allergies: ${patient.allergies || 'None known'}   |   Conditions: ${patient.medicalHistory || 'None'}`, 14, 50);
+
+    autoTable(doc, {
+      startY: 58,
+      head: [['Date', 'Category', 'Summary']],
+      body: patientData.timeline.slice(0, 14).map((t) => [formatDate(t.date), t.kind, t.title]),
+      theme: 'striped',
+      headStyles: { fillColor: [20, 127, 128] },
+      styles: { fontSize: 8 },
+    });
+
+    doc.save(`MedNexus_Patient_Summary_${patient.id}.pdf`);
+    addToast(`Clinical summary PDF exported for ${patient.id}.`, 'success', 'Summary Downloaded');
+  };
+
+  const latestVitals = patientData.patVitals[0];
+
   return (
     <div className="space-y-5">
-      {/* Top Back Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      {/* Top Action & Breadcrumb Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 no-print">
         <button
           type="button"
-          onClick={() => navigate('/patients')}
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-ink-primary"
+          onClick={() => navigate(patientsBase)}
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#64748B] hover:text-[#172B3A]"
         >
           <ArrowLeft className="w-4 h-4" />
           Back to Patient Directory
         </button>
 
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setEditOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-ink-primary bg-white border border-slate-200 rounded-lg hover:bg-slate-50"
-          >
-            <Edit3 className="w-3.5 h-3.5" />
-            Edit Profile
-          </button>
-          <button
-            type="button"
-            onClick={() => setBookAptOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-teal-600 hover:bg-teal-700 rounded-lg"
-          >
-            <CalendarPlus className="w-3.5 h-3.5" />
+        <div className="flex flex-wrap items-center gap-2">
+          {!isDoctor && (
+            <select
+              value={patient.status}
+              onChange={(e) => updatePatient(patient.id, { status: e.target.value })}
+              aria-label="Update patient status"
+              className="px-3 py-2 text-xs font-medium text-[#172B3A] bg-white border border-[#E5EDF1] rounded-lg focus:outline-none focus:border-[#147F80]"
+            >
+              <option value="Active">Status: Active</option>
+              <option value="Outpatient">Status: Outpatient</option>
+              <option value="Admitted">Status: Admitted</option>
+              <option value="Discharged">Status: Discharged</option>
+            </select>
+          )}
+          {!isDoctor && (
+            <Button size="sm" variant="secondary" icon={Edit3} onClick={() => setEditOpen(true)}>
+              Edit Profile
+            </Button>
+          )}
+          <Button size="sm" variant="secondary" icon={ClipboardList} onClick={() => setOpOpen(true)}>
+            New OP Visit
+          </Button>
+          {!isDoctor && (
+            <Button size="sm" variant="secondary" icon={BedDouble} onClick={() => setAdmitOpen(true)}>
+              Admit Patient
+            </Button>
+          )}
+          <Button size="sm" variant="secondary" icon={Printer} onClick={handlePrintSummary}>
+            Print Summary
+          </Button>
+          <Button size="sm" icon={CalendarPlus} onClick={() => setBookAptOpen(true)}>
             Book Appointment
-          </button>
+          </Button>
         </div>
       </div>
 
-      {/* Patient Hero Card */}
-      <div className="bg-white rounded-xl border border-slate-200/90 p-5 sm:p-6 shadow-card">
+      {/* Patient EHR Header */}
+      <div className="bg-white rounded-xl border border-[#E5EDF1] p-5 sm:p-6">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-5">
           <div className="flex items-start sm:items-center gap-4">
-            <Avatar name={patient.fullName} size="xl" />
+            <Avatar name={patient.fullName} src={patient.photo} size="xl" />
             <div className="space-y-1">
               <div className="flex items-center gap-2.5 flex-wrap">
-                <h1 className="text-xl font-bold text-ink-primary">{patient.fullName}</h1>
-                <span className="font-mono text-xs font-semibold px-2 py-0.5 rounded bg-slate-100 text-navy-900">
+                <h1 className="text-xl font-semibold text-[#172B3A]">{patient.fullName}</h1>
+                <span className="font-mono text-xs font-semibold px-2 py-0.5 rounded bg-[#F0FDFA] text-[#147F80] border border-[#CCFBF1]">
                   {patient.id}
                 </span>
                 <Badge status={patient.status} />
               </div>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-[#64748B]">
                 {calculateAge(patient.dob)} Years · {patient.gender} · Blood Group{' '}
-                <strong className="text-rose-700">{patient.bloodGroup}</strong> · Registered{' '}
-                {formatDate(patient.registrationDate)}
+                <strong className="text-[#DC6262]">{patient.bloodGroup}</strong> · Registered{' '}
+                {formatDate(patient.registrationDate || patient.registeredDate)}
               </p>
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1 text-xs text-slate-600">
-                <span className="inline-flex items-center gap-1.5">
-                  <Phone className="w-3.5 h-3.5 text-slate-400" />
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1 text-xs text-[#64748B]">
+                <span className="inline-flex items-center gap-1.5 text-[#172B3A]">
+                  <Phone className="w-3.5 h-3.5 text-[#147F80]" />
                   {patient.phone}
                 </span>
                 {patient.email && (
                   <span className="inline-flex items-center gap-1.5">
-                    <Mail className="w-3.5 h-3.5 text-slate-400" />
+                    <Mail className="w-3.5 h-3.5 text-[#147F80]" />
                     {patient.email}
                   </span>
                 )}
@@ -153,18 +357,24 @@ export default function PatientProfilePage() {
             </div>
           </div>
 
-          <div className="grid grid-cols-3 gap-3 sm:gap-4 border-t md:border-t-0 md:border-l border-slate-100 pt-4 md:pt-0 md:pl-6 shrink-0">
+          <div className="grid grid-cols-4 gap-4 border-t md:border-t-0 md:border-l border-[#E5EDF1] pt-4 md:pt-0 md:pl-6 shrink-0 text-xs">
             <div>
-              <p className="text-[11px] text-slate-500">Appointments</p>
-              <p className="text-lg font-bold text-ink-primary">{patientData.patApts.length}</p>
+              <p className="text-[#64748B]">Consults</p>
+              <p className="text-lg font-semibold text-[#172B3A] tabular-nums">{patientData.consultations.length}</p>
             </div>
             <div>
-              <p className="text-[11px] text-slate-500">Total Billed</p>
-              <p className="text-lg font-bold text-ink-primary">{formatINR(patientData.totalBilled)}</p>
+              <p className="text-[#64748B]">Active Rx</p>
+              <p className="text-lg font-semibold text-[#147F80] tabular-nums">
+                {patientData.patRx.filter((r) => r.status === 'Active').length}
+              </p>
             </div>
             <div>
-              <p className="text-[11px] text-slate-500">Balance Due</p>
-              <p className="text-lg font-bold text-amber-700">
+              <p className="text-[#64748B]">Labs</p>
+              <p className="text-lg font-semibold text-[#172B3A] tabular-nums">{patientData.patLabs.length}</p>
+            </div>
+            <div>
+              <p className="text-[#64748B]">Balance Due</p>
+              <p className="text-lg font-semibold text-[#E5A23C] tabular-nums">
                 {formatINR(Math.max(0, patientData.totalBilled - patientData.totalPaid))}
               </p>
             </div>
@@ -172,11 +382,11 @@ export default function PatientProfilePage() {
         </div>
       </div>
 
-      {/* Tabs Navigation */}
-      <div className="bg-white rounded-xl border border-slate-200/90 shadow-card overflow-hidden">
-        <div className="border-b border-slate-200 overflow-x-auto">
+      {/* 9-Tab Clinical Navigation & Content */}
+      <div className="bg-white rounded-xl border border-[#E5EDF1] overflow-hidden">
+        <div className="border-b border-[#E5EDF1] overflow-x-auto bg-[#FAFBFC]">
           <div className="flex min-w-max px-2">
-            {TABS.map((tab) => {
+            {visibleTabs.map((tab) => {
               const Icon = tab.icon;
               const active = activeTab === tab.id;
               return (
@@ -184,73 +394,198 @@ export default function PatientProfilePage() {
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveTab(tab.id)}
-                  className={`flex items-center gap-2 px-4 py-3.5 text-xs font-semibold border-b-2 transition-colors whitespace-nowrap ${
-                    active
-                      ? 'border-teal-600 text-teal-700 bg-teal-50/40'
-                      : 'border-transparent text-slate-500 hover:text-ink-primary'
+                  className={`relative flex items-center gap-2 px-3.5 py-3 text-xs font-semibold transition-colors whitespace-nowrap ${
+                    active ? 'text-[#147F80] bg-white' : 'text-[#64748B] hover:text-[#172B3A]'
                   }`}
                 >
                   <Icon className="w-3.5 h-3.5" />
-                  {tab.label}
+                  <span>{tab.label}</span>
+                  {active && (
+                    <motion.span
+                      layoutId="patient-profile-tab"
+                      transition={SPRING_SNAPPY}
+                      className="absolute inset-x-0 bottom-0 h-0.5 bg-[#147F80]"
+                    />
+                  )}
                 </button>
               );
             })}
           </div>
         </div>
 
-        <div className="p-5 sm:p-6">
-          {/* Tab 1: Personal & Medical Information */}
+        <motion.div
+          key={activeTab}
+          initial={{ opacity: 0, y: 4 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.16, ease: EASE_OUT }}
+          className="p-5 sm:p-6"
+        >
+          {/* 1. OVERVIEW TAB (Two-column clinical layout + Chronological Timeline) */}
           {activeTab === 'overview' && (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div className="space-y-4">
-                <h3 className="text-sm font-semibold text-ink-primary border-b border-slate-100 pb-2">
-                  Personal & Contact Details
-                </h3>
-                <dl className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-                  <div>
-                    <dt className="text-slate-500">Date of Birth</dt>
-                    <dd className="font-medium text-ink-primary mt-0.5">
-                      {formatDate(patient.dob)} ({calculateAge(patient.dob)} yrs)
-                    </dd>
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+              {/* Main Content (8 cols) */}
+              <div className="lg:col-span-8 space-y-6">
+                {/* Latest Vitals Strip */}
+                <div>
+                  <div className="flex items-center justify-between mb-2.5">
+                    <h3 className="text-xs font-semibold uppercase tracking-wider text-[#64748B]">
+                      Latest Clinical Vitals
+                    </h3>
+                    <span className="text-[11px] text-[#64748B]">
+                      {latestVitals ? `${formatDate(latestVitals.date)} · ${latestVitals.recordedBy}` : 'Baseline vitals'}
+                    </span>
                   </div>
-                  <div>
-                    <dt className="text-slate-500">Blood Group</dt>
-                    <dd className="font-semibold text-rose-700 mt-0.5">{patient.bloodGroup}</dd>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                    {[
+                      { label: 'Blood Pressure', val: latestVitals ? `${latestVitals.systolic}/${latestVitals.diastolic} mmHg` : '124/80 mmHg' },
+                      { label: 'Heart Rate', val: latestVitals ? `${latestVitals.heartRate} bpm` : '74 bpm' },
+                      { label: 'Temperature', val: latestVitals ? `${latestVitals.temperatureF} °F` : '98.4 °F' },
+                      { label: 'SpO2', val: latestVitals ? `${latestVitals.spo2}%` : '98%' },
+                    ].map((v) => (
+                      <div key={v.label} className="p-3 rounded-lg bg-[#FAFBFC] border border-[#E5EDF1]">
+                        <p className="text-[11px] text-[#64748B]">{v.label}</p>
+                        <p className="text-xs font-semibold text-[#172B3A] mt-0.5 tabular-nums">{v.val}</p>
+                      </div>
+                    ))}
                   </div>
-                  <div className="sm:col-span-2">
-                    <dt className="text-slate-500 flex items-center gap-1">
-                      <MapPin className="w-3.5 h-3.5 text-slate-400" /> Residential Address
-                    </dt>
-                    <dd className="font-medium text-ink-primary mt-0.5">{patient.address}</dd>
+                </div>
+
+                {/* Latest Consultation & Recent Labs */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="p-4 rounded-xl border border-[#E5EDF1] bg-[#FAFBFC] space-y-2">
+                    <div className="flex items-center justify-between">
+                      <h4 className="text-xs font-semibold text-[#172B3A]">Latest Consultation</h4>
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('consultations')}
+                        className="text-[11px] text-[#147F80] hover:underline"
+                      >
+                        All ({patientData.consultations.length})
+                      </button>
+                    </div>
+                    {patientData.consultations[0] ? (
+                      <div className="text-xs space-y-1">
+                        <p className="font-semibold text-[#172B3A]">
+                          {patientData.consultations[0].diagnosis}
+                        </p>
+                        <p className="text-[#64748B]">
+                          {getDoctorById(patientData.consultations[0].doctorId)?.name} ·{' '}
+                          {formatDate(patientData.consultations[0].date)}
+                        </p>
+                      </div>
+                    ) : (
+                      <p className="text-xs text-[#64748B]">No consultations documented yet.</p>
+                    )}
                   </div>
-                  <div className="sm:col-span-2">
-                    <dt className="text-slate-500">Emergency Contact</dt>
-                    <dd className="font-medium text-ink-primary mt-0.5">{patient.emergencyContact}</dd>
+
+                  <div className="p-4 rounded-xl border border-[#E5EDF1] bg-[#FAFBFC] space-y-2">
+                    <div className="flex items-center justify-between">
+                      <h4 className="text-xs font-semibold text-[#172B3A]">Recent Laboratory Result</h4>
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('labs')}
+                        className="text-[11px] text-[#147F80] hover:underline"
+                      >
+                        All ({patientData.patLabs.length})
+                      </button>
+                    </div>
+                    {patientData.patLabs[0] ? (
+                      <div className="flex items-center justify-between gap-2 text-xs">
+                        <div>
+                          <p className="font-semibold text-[#172B3A]">{patientData.patLabs[0].testName}</p>
+                          <p className="text-[#64748B]">{formatDate(patientData.patLabs[0].requestDate)}</p>
+                        </div>
+                        <Badge status={patientData.patLabs[0].resultStatus} />
+                      </div>
+                    ) : (
+                      <p className="text-xs text-[#64748B]">No diagnostic lab reports yet.</p>
+                    )}
                   </div>
-                </dl>
+                </div>
+
+                {/* Chronological Medical Timeline */}
+                <div className="space-y-3">
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-[#64748B] flex items-center gap-1.5">
+                    <Clock className="w-3.5 h-3.5 text-[#147F80]" />
+                    Chronological Medical Timeline ({patientData.timeline.length} Events)
+                  </h3>
+                  {patientData.timeline.length === 0 ? (
+                    <EmptyState title="No healthcare timeline events" description="Clinical encounters, prescriptions, and labs appear here chronologically." />
+                  ) : (
+                    <div className="border-l-2 border-[#E5EDF1] ml-2 pl-4 space-y-3">
+                      {patientData.timeline.slice(0, 8).map((ev) => (
+                        <div key={ev.id} className="relative p-3 rounded-lg border border-[#E5EDF1] bg-white text-xs">
+                          <span className="w-2 h-2 rounded-full bg-[#147F80] absolute -left-[21px] top-4 ring-4 ring-white" />
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex items-center gap-2">
+                              <span className="px-1.5 py-0.5 rounded bg-[#F0FDFA] text-[#147F80] font-semibold text-[10.5px]">
+                                {ev.kind}
+                              </span>
+                              <span className="font-semibold text-[#172B3A]">{ev.title}</span>
+                            </div>
+                            <span className="text-[11px] text-[#64748B]">{formatDate(ev.date)}</span>
+                          </div>
+                          {ev.detail && <p className="text-[#64748B] mt-1">{ev.detail}</p>}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
               </div>
 
-              <div className="space-y-4">
-                <h3 className="text-sm font-semibold text-ink-primary border-b border-slate-100 pb-2">
-                  Clinical & Medical Profile
-                </h3>
-                <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/80 space-y-3">
+              {/* Secondary Clinical & Personal Sidebar (4 cols) */}
+              <div className="lg:col-span-4 space-y-4">
+                <div className="p-4 rounded-xl border border-[#FDE68A] bg-[#FFFBEB] space-y-1.5">
+                  <p className="text-xs font-semibold text-[#92400E] flex items-center gap-1.5">
+                    <ShieldAlert className="w-4 h-4 text-[#E5A23C]" />
+                    Known Allergies
+                  </p>
+                  <p className="text-xs text-[#78350F] font-medium">
+                    {patient.allergies || 'No known allergies recorded'}
+                  </p>
+                </div>
+
+                <div className="p-4 rounded-xl border border-[#E5EDF1] bg-[#FAFBFC] space-y-3 text-xs">
+                  <h4 className="font-semibold text-[#172B3A] border-b border-[#E5EDF1] pb-2">
+                    Personal &amp; Emergency Details
+                  </h4>
                   <div>
-                    <p className="text-xs font-semibold text-ink-primary flex items-center gap-1.5">
-                      <HeartPulse className="w-4 h-4 text-teal-600" />
-                      Medical History
-                    </p>
-                    <p className="text-xs text-slate-600 mt-1 leading-relaxed">
-                      {patient.medicalHistory || 'No significant chronic medical history recorded.'}
+                    <p className="text-[#64748B]">Date of Birth</p>
+                    <p className="font-medium text-[#172B3A] mt-0.5">
+                      {formatDate(patient.dob)} ({calculateAge(patient.dob)} yrs)
                     </p>
                   </div>
-                  <div className="pt-2 border-t border-slate-200/80">
-                    <p className="text-xs font-semibold text-ink-primary flex items-center gap-1.5">
-                      <ShieldAlert className="w-4 h-4 text-red-500" />
-                      Known Allergies
+                  <div>
+                    <p className="text-[#64748B] flex items-center gap-1">
+                      <MapPin className="w-3 h-3" /> Residential Address
                     </p>
-                    <p className="text-xs text-slate-600 mt-1">
-                      {patient.allergies || 'None known'}
+                    <p className="font-medium text-[#172B3A] mt-0.5">{patient.address}</p>
+                  </div>
+                  <div>
+                    <p className="text-[#64748B]">Emergency Contact</p>
+                    <p className="font-medium text-[#172B3A] mt-0.5">{patient.emergencyContact}</p>
+                  </div>
+                </div>
+
+                <div className="p-4 rounded-xl border border-[#E5EDF1] bg-white space-y-3 text-xs">
+                  <h4 className="font-semibold text-[#172B3A] border-b border-[#E5EDF1] pb-2">
+                    Conditions &amp; Active Medications
+                  </h4>
+                  <div>
+                    <p className="text-[#64748B]">Existing Conditions</p>
+                    <p className="text-[#172B3A] mt-0.5">
+                      {patient.medicalHistory || 'None recorded'}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[#64748B]">Current Medications</p>
+                    <p className="text-[#172B3A] mt-0.5">
+                      {patientData.patRx.filter((r) => r.status === 'Active').length > 0
+                        ? patientData.patRx
+                            .filter((r) => r.status === 'Active')
+                            .map((r) => `${r.medication} (${r.dosage})`)
+                            .join(', ')
+                        : patient.currentMedications || 'None active'}
                     </p>
                   </div>
                 </div>
@@ -258,7 +593,51 @@ export default function PatientProfilePage() {
             </div>
           )}
 
-          {/* Tab 2: Appointments */}
+          {/* 2. MEDICAL HISTORY TAB */}
+          {activeTab === 'history' && (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5 text-xs">
+              <div className="p-4 rounded-xl border border-[#E5EDF1] space-y-3">
+                <h3 className="text-sm font-semibold text-[#172B3A]">Chronic Conditions &amp; Diagnoses</h3>
+                <p className="text-[#64748B] leading-relaxed">
+                  <strong>Baseline History:</strong> {patient.medicalHistory || 'No chronic conditions documented.'}
+                </p>
+                <p className="text-[#64748B]">
+                  <strong>Known Allergies:</strong> {patient.allergies || 'None known'}
+                </p>
+                <div className="pt-2 border-t border-[#E5EDF1] space-y-1.5">
+                  <p className="font-semibold text-[#172B3A]">Recorded Clinical Diagnoses:</p>
+                  {patientData.consultations.map((c) => (
+                    <div key={c.id} className="p-2 rounded bg-[#FAFBFC] border border-[#E5EDF1]">
+                      <span className="font-medium text-[#172B3A]">{c.diagnosis}</span>
+                      <span className="text-[#64748B] ml-2">({formatDate(c.date)})</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="p-4 rounded-xl border border-[#E5EDF1] space-y-3">
+                <h3 className="text-sm font-semibold text-[#172B3A]">Past Surgeries, Procedures &amp; Treatments</h3>
+                {patientData.patProcs.length === 0 ? (
+                  <p className="text-[#64748B]">No surgical procedures recorded on file.</p>
+                ) : (
+                  <div className="space-y-2.5">
+                    {patientData.patProcs.map((proc) => (
+                      <div key={proc.id} className="p-3 rounded-lg bg-[#FAFBFC] border border-[#E5EDF1] space-y-1">
+                        <div className="flex justify-between font-semibold text-[#172B3A]">
+                          <span>{proc.procedureName}</span>
+                          <span className="text-[#64748B]">{formatDate(proc.date)}</span>
+                        </div>
+                        <p className="text-[#64748B]">{proc.notes}</p>
+                        <p className="text-[#147F80] font-medium">{proc.outcome}</p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* 3. APPOINTMENTS TAB */}
           {activeTab === 'appointments' && (
             patientData.patApts.length === 0 ? (
               <EmptyState title="No appointment history" description="Book an appointment for this patient." />
@@ -266,28 +645,24 @@ export default function PatientProfilePage() {
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead>
-                    <tr className="border-b border-slate-200 text-slate-500 uppercase">
+                    <tr className="border-b border-[#E5EDF1] text-[#64748B] uppercase">
                       <th className="py-2.5 pr-4">ID</th>
-                      <th className="py-2.5 pr-4">Date & Slot</th>
+                      <th className="py-2.5 pr-4">Date &amp; Slot</th>
                       <th className="py-2.5 pr-4">Doctor</th>
                       <th className="py-2.5 pr-4">Department</th>
                       <th className="py-2.5 pr-4">Reason</th>
                       <th className="py-2.5">Status</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-[#F1F5F9]">
                     {patientData.patApts.map((a) => (
                       <tr key={a.id}>
-                        <td className="py-3 pr-4 font-mono font-semibold">{a.id}</td>
-                        <td className="py-3 pr-4">
-                          {formatDate(a.date)} · {a.timeSlot}
-                        </td>
+                        <td className="py-3 pr-4 font-mono font-semibold text-[#172B3A]">{a.id}</td>
+                        <td className="py-3 pr-4">{formatDate(a.date)} · {a.timeSlot}</td>
                         <td className="py-3 pr-4 font-medium">{getDoctorById(a.doctorId)?.name || a.doctorId}</td>
                         <td className="py-3 pr-4">{a.department}</td>
-                        <td className="py-3 pr-4 text-slate-600">{a.reason}</td>
-                        <td className="py-3">
-                          <Badge status={a.status} />
-                        </td>
+                        <td className="py-3 pr-4 text-[#64748B]">{a.reason}</td>
+                        <td className="py-3"><Badge status={a.status} /></td>
                       </tr>
                     ))}
                   </tbody>
@@ -296,37 +671,31 @@ export default function PatientProfilePage() {
             )
           )}
 
-          {/* Tab 3: OP Visits */}
-          {activeTab === 'op' && (
-            patientData.patOp.length === 0 ? (
-              <EmptyState title="No OP visits recorded" description="No outpatient consultations found for this patient." />
+          {/* 4. CONSULTATIONS TAB */}
+          {activeTab === 'consultations' && (
+            patientData.consultations.length === 0 ? (
+              <EmptyState title="No consultations recorded" description="Completed doctor encounters and OP consultations appear here." />
             ) : (
               <div className="space-y-3">
-                {patientData.patOp.map((visit) => (
-                  <div key={visit.id} className="p-4 rounded-xl border border-slate-200 bg-slate-50/50 space-y-2">
+                {patientData.consultations.map((c) => (
+                  <div key={c.id} className="p-4 rounded-xl border border-[#E5EDF1] bg-[#FAFBFC] space-y-2 text-xs">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
-                        <span className="font-mono text-xs font-semibold text-navy-900 bg-white px-2 py-0.5 rounded border border-slate-200">
-                          {visit.opNumber}
+                        <span className="font-mono font-semibold bg-white px-2 py-0.5 rounded border border-[#E5EDF1] text-[#147F80]">
+                          {c.ref}
                         </span>
-                        <span className="text-xs font-semibold text-ink-primary">
-                          {visit.department} · {getDoctorById(visit.doctorId)?.name}
+                        <span className="font-semibold text-[#172B3A]">
+                          {c.department} · {getDoctorById(c.doctorId)?.name || c.doctorId}
                         </span>
                       </div>
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs text-slate-500">{formatDate(visit.visitDate)}</span>
-                        <Badge status={visit.status} />
-                      </div>
+                      <span className="text-[#64748B]">{formatDate(c.date)} · {c.source}</span>
                     </div>
-                    <p className="text-xs text-slate-600">
-                      <strong>Symptoms:</strong> {visit.symptoms}
-                    </p>
-                    <p className="text-xs text-slate-600">
-                      <strong>Diagnosis:</strong> {visit.diagnosis}
-                    </p>
-                    {visit.followUpDate && (
-                      <p className="text-[11px] text-teal-700 font-medium">
-                        Follow-up scheduled: {formatDate(visit.followUpDate)}
+                    <p className="text-[#64748B]"><strong>Chief Complaint:</strong> {c.complaint}</p>
+                    <p className="text-[#172B3A]"><strong>Diagnosis:</strong> {c.diagnosis}</p>
+                    {c.notes && <p className="text-[#64748B]"><strong>Clinical Notes:</strong> {c.notes}</p>}
+                    {c.followUp && (
+                      <p className="text-[#147F80] font-medium">
+                        Follow-up Recommendation: {formatDate(c.followUp)}
                       </p>
                     )}
                   </div>
@@ -335,134 +704,34 @@ export default function PatientProfilePage() {
             )
           )}
 
-          {/* Tab 4: IP Admissions */}
-          {activeTab === 'ip' && (
-            patientData.patIp.length === 0 ? (
-              <EmptyState title="No IP admissions" description="This patient has no inpatient admission records." />
-            ) : (
-              <div className="space-y-3">
-                {patientData.patIp.map((adm) => (
-                  <div
-                    key={adm.id}
-                    onClick={() => navigate(`/ip-management/${adm.id}`)}
-                    className="p-4 rounded-xl border border-slate-200 hover:border-teal-300 cursor-pointer transition-colors space-y-2"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <span className="font-mono text-xs font-semibold bg-slate-100 px-2 py-0.5 rounded">
-                          {adm.id}
-                        </span>
-                        <span className="text-xs font-semibold text-ink-primary">
-                          {adm.ward} · Bed {adm.bedNumber}
-                        </span>
-                      </div>
-                      <Badge status={adm.status} />
-                    </div>
-                    <p className="text-xs text-slate-600">
-                      <strong>Diagnosis:</strong> {adm.diagnosis} · <strong>Doctor:</strong>{' '}
-                      {getDoctorById(adm.doctorId)?.name}
-                    </p>
-                    <p className="text-[11px] text-slate-500">
-                      Admitted: {formatDate(adm.admissionDate)} · Expected Discharge:{' '}
-                      {formatDate(adm.expectedDischargeDate)}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            )
-          )}
-
-          {/* Tab 5: Prescriptions */}
+          {/* 5. PRESCRIPTIONS TAB */}
           {activeTab === 'prescriptions' && (
-            patientData.patOp.length === 0 ? (
-              <EmptyState title="No prescriptions available" description="Prescriptions from OP consultations appear here." />
-            ) : (
-              <div className="space-y-3">
-                {patientData.patOp.map((visit) => (
-                  <div key={visit.id} className="p-4 rounded-xl border border-slate-200 flex items-start gap-3">
-                    <div className="w-8 h-8 rounded-lg bg-teal-50 text-teal-700 flex items-center justify-center shrink-0">
-                      <FileText className="w-4 h-4" />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center justify-between gap-2">
-                        <p className="text-xs font-semibold text-ink-primary">
-                          {getDoctorById(visit.doctorId)?.name} ({visit.department})
-                        </p>
-                        <span className="text-[11px] text-slate-500">{formatDate(visit.visitDate)}</span>
-                      </div>
-                      <p className="text-xs text-slate-700 mt-1 font-medium">{visit.prescription}</p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )
-          )}
-
-          {/* Tab 6: Laboratory Reports */}
-          {activeTab === 'labs' && (
-            patientData.patLabs.length === 0 ? (
-              <EmptyState title="No laboratory requests" description="Lab orders for this patient will appear here." />
-            ) : (
-              <div className="space-y-3">
-                {patientData.patLabs.map((lab) => (
-                  <div key={lab.id} className="p-4 rounded-xl border border-slate-200 space-y-2.5">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div>
-                        <span className="font-mono text-xs font-semibold text-slate-700 mr-2">{lab.id}</span>
-                        <span className="text-xs font-semibold text-ink-primary">{lab.testName}</span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <Badge status={lab.testStatus} />
-                        <Badge status={lab.resultStatus} />
-                      </div>
-                    </div>
-                    {lab.results && lab.results.length > 0 && (
-                      <div className="bg-slate-50 rounded-lg p-3 grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                        {lab.results.map((r, i) => (
-                          <div key={i} className="flex justify-between border-b border-slate-200/60 pb-1">
-                            <span className="text-slate-600">{r.parameter}</span>
-                            <span className="font-semibold text-ink-primary">
-                              {r.value} {r.unit}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                    {lab.remarks && <p className="text-[11px] text-slate-500 italic">{lab.remarks}</p>}
-                  </div>
-                ))}
-              </div>
-            )
-          )}
-
-          {/* Tab 7: Billing History */}
-          {activeTab === 'billing' && (
-            patientData.patInv.length === 0 ? (
-              <EmptyState title="No invoices found" description="Invoices generated for this patient appear here." />
+            patientData.patRx.length === 0 ? (
+              <EmptyState title="No prescriptions issued" description="Prescriptions created during consultations appear here." />
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead>
-                    <tr className="border-b border-slate-200 text-slate-500 uppercase">
-                      <th className="py-2.5 pr-4">Invoice ID</th>
+                    <tr className="border-b border-[#E5EDF1] text-[#64748B] uppercase">
+                      <th className="py-2.5 pr-4">Rx ID</th>
+                      <th className="py-2.5 pr-4">Medication</th>
+                      <th className="py-2.5 pr-4">Dosage &amp; Regimen</th>
+                      <th className="py-2.5 pr-4">Duration</th>
+                      <th className="py-2.5 pr-4">Prescribing Doctor</th>
                       <th className="py-2.5 pr-4">Date</th>
-                      <th className="py-2.5 pr-4">Department</th>
-                      <th className="py-2.5 pr-4">Total</th>
-                      <th className="py-2.5 pr-4">Paid</th>
                       <th className="py-2.5">Status</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {patientData.patInv.map((inv) => (
-                      <tr key={inv.id}>
-                        <td className="py-3 pr-4 font-mono font-semibold">{inv.id}</td>
-                        <td className="py-3 pr-4">{formatDate(inv.invoiceDate)}</td>
-                        <td className="py-3 pr-4">{inv.department}</td>
-                        <td className="py-3 pr-4 font-semibold">{formatINR(inv.totalAmount)}</td>
-                        <td className="py-3 pr-4 text-emerald-700 font-medium">{formatINR(inv.paidAmount)}</td>
-                        <td className="py-3">
-                          <Badge status={inv.paymentStatus} />
-                        </td>
+                  <tbody className="divide-y divide-[#F1F5F9]">
+                    {patientData.patRx.map((rx) => (
+                      <tr key={rx.id}>
+                        <td className="py-3 pr-4 font-mono font-semibold text-[#147F80]">{rx.id}</td>
+                        <td className="py-3 pr-4 font-semibold text-[#172B3A]">{rx.medication}</td>
+                        <td className="py-3 pr-4">{rx.dosage} · {rx.frequency}</td>
+                        <td className="py-3 pr-4">{rx.duration}</td>
+                        <td className="py-3 pr-4">{getDoctorById(rx.doctorId)?.name || rx.doctorId}</td>
+                        <td className="py-3 pr-4 text-[#64748B]">{formatDate(rx.prescribedDate)}</td>
+                        <td className="py-3"><Badge status={rx.status} /></td>
                       </tr>
                     ))}
                   </tbody>
@@ -470,16 +739,348 @@ export default function PatientProfilePage() {
               </div>
             )
           )}
-        </div>
+
+          {/* 6. LABORATORY REPORTS TAB */}
+          {activeTab === 'labs' && (
+            patientData.patLabs.length === 0 ? (
+              <EmptyState title="No laboratory requests" description="Diagnostic tests requested for this patient appear here." />
+            ) : (
+              <div className="space-y-3">
+                {patientData.patLabs.map((lab) => (
+                  <div key={lab.id} className="p-4 rounded-xl border border-[#E5EDF1] space-y-2.5 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <span className="font-mono font-semibold text-[#147F80] mr-2">{lab.id}</span>
+                        <span className="font-semibold text-[#172B3A]">{lab.testName}</span>
+                        <span className="text-[#64748B] ml-2">
+                          · {getDoctorById(lab.doctorId)?.name || lab.doctorId} · {formatDate(lab.requestDate)}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Badge status={lab.sampleStatus} />
+                        <Badge status={lab.testStatus} />
+                        <Badge status={lab.resultStatus} />
+                      </div>
+                    </div>
+                    {lab.results && lab.results.length > 0 && (
+                      <div className="bg-[#FAFBFC] border border-[#E5EDF1] rounded-lg p-3 grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        {lab.results.map((r, i) => (
+                          <div key={i} className="flex justify-between border-b border-[#E5EDF1]/60 pb-1">
+                            <span className="text-[#64748B]">{r.parameter}</span>
+                            <span className="font-semibold text-[#172B3A] tabular-nums">
+                              {r.value} {r.unit}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                    {lab.remarks && <p className="text-[11px] text-[#64748B] italic">{lab.remarks}</p>}
+                  </div>
+                ))}
+              </div>
+            )
+          )}
+
+          {/* 7. ADMISSIONS TAB */}
+          {activeTab === 'admissions' && (
+            patientData.patIp.length === 0 ? (
+              <EmptyState title="No IP admissions" description="This patient has no inpatient ward stays." />
+            ) : (
+              <div className="space-y-3">
+                {patientData.patIp.map((adm) => (
+                  <div
+                    key={adm.id}
+                    onClick={() => navigate(`${ipBase}/${adm.id}`)}
+                    className="p-4 rounded-xl border border-[#E5EDF1] hover:border-[#147F80] cursor-pointer transition-colors space-y-2 text-xs"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono font-semibold bg-[#F1F6F9] px-2 py-0.5 rounded text-[#147F80]">
+                          {adm.id}
+                        </span>
+                        <span className="font-semibold text-[#172B3A]">
+                          {adm.ward} · Bed {adm.bedNumber}
+                        </span>
+                      </div>
+                      <Badge status={adm.status} />
+                    </div>
+                    <p className="text-[#64748B]">
+                      <strong>Diagnosis:</strong> {adm.diagnosis} · <strong>Doctor:</strong>{' '}
+                      {getDoctorById(adm.doctorId)?.name}
+                    </p>
+                    <p className="text-[11px] text-[#64748B]">
+                      Admitted: {formatDate(adm.admissionDate)} ·{' '}
+                      {adm.actualDischargeDate
+                        ? `Discharged: ${formatDate(adm.actualDischargeDate)}`
+                        : `Expected Discharge: ${formatDate(adm.expectedDischargeDate)}`}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            )
+          )}
+
+          {/* 8. BILLING TAB */}
+          {activeTab === 'billing' && (
+            patientData.patInv.length === 0 ? (
+              <EmptyState title="No invoices found" description="Invoices generated for this patient appear here." />
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-[#E5EDF1] text-[#64748B] uppercase">
+                      <th className="py-2.5 pr-4">Invoice No.</th>
+                      <th className="py-2.5 pr-4">Services</th>
+                      <th className="py-2.5 pr-4">Date</th>
+                      <th className="py-2.5 pr-4">Total</th>
+                      <th className="py-2.5 pr-4">Paid</th>
+                      <th className="py-2.5 pr-4">Balance</th>
+                      <th className="py-2.5">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#F1F5F9]">
+                    {patientData.patInv.map((inv) => {
+                      const due = Math.max(0, (Number(inv.totalAmount) || 0) - (Number(inv.paidAmount) || 0));
+                      return (
+                        <tr key={inv.id}>
+                          <td className="py-3 pr-4 font-mono font-semibold text-[#147F80]">{inv.id}</td>
+                          <td className="py-3 pr-4">
+                            {inv.items?.map((it) => it.description).join(', ') || inv.department}
+                          </td>
+                          <td className="py-3 pr-4 text-[#64748B]">{formatDate(inv.invoiceDate)}</td>
+                          <td className="py-3 pr-4 font-semibold tabular-nums">{formatINR(inv.totalAmount)}</td>
+                          <td className="py-3 pr-4 text-[#16A37A] font-medium tabular-nums">{formatINR(inv.paidAmount)}</td>
+                          <td className="py-3 pr-4 text-[#DC6262] font-semibold tabular-nums">{formatINR(due)}</td>
+                          <td className="py-3"><Badge status={inv.paymentStatus} /></td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )
+          )}
+
+          {/* 9. DOCUMENTS TAB */}
+          {activeTab === 'documents' && (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-[#64748B]">
+                  Clinical Documents &amp; Generated Reports
+                </h3>
+                <Button size="xs" icon={Download} onClick={handlePrintSummary}>
+                  Download Full Clinical PDF
+                </Button>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                {[
+                  ...patientData.patLabs.map((l) => ({
+                    id: `doc-${l.id}`,
+                    title: `${l.testName} Diagnostic Report`,
+                    category: 'Laboratory Report',
+                    date: l.requestDate,
+                    meta: `${l.testStatus} · ${l.resultStatus}`,
+                  })),
+                  ...patientData.patRx.map((r) => ({
+                    id: `doc-${r.id}`,
+                    title: `Prescription ${r.id} — ${r.medication}`,
+                    category: 'Medication Rx',
+                    date: r.prescribedDate,
+                    meta: `${r.dosage} · ${r.duration}`,
+                  })),
+                  ...patientData.patIp
+                    .filter((a) => a.status === 'Discharged')
+                    .map((a) => ({
+                      id: `doc-${a.id}`,
+                      title: `Discharge Summary (${a.id})`,
+                      category: 'Discharge Summary',
+                      date: a.actualDischargeDate || a.admissionDate,
+                      meta: `${a.ward} · ${a.diagnosis}`,
+                    })),
+                  ...patientData.patProcs.map((pr) => ({
+                    id: `doc-${pr.id}`,
+                    title: pr.supportingDocument || pr.procedureName,
+                    category: 'Procedure Report',
+                    date: pr.date,
+                    meta: pr.outcome,
+                  })),
+                ].map((docItem) => (
+                  <div
+                    key={docItem.id}
+                    className="p-3.5 rounded-xl border border-[#E5EDF1] bg-[#FAFBFC] flex items-center justify-between gap-3"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <FileText className="w-4 h-4 text-[#147F80] shrink-0" />
+                      <div className="min-w-0">
+                        <p className="font-semibold text-[#172B3A] truncate">{docItem.title}</p>
+                        <p className="text-[11px] text-[#64748B] truncate">
+                          {docItem.category} · {formatDate(docItem.date)} · {docItem.meta}
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handlePrintSummary}
+                      className="px-2.5 py-1 rounded-md border border-[#E5EDF1] bg-white text-[11px] font-medium text-[#147F80] hover:bg-[#F0FDFA] shrink-0"
+                    >
+                      Export PDF
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </motion.div>
       </div>
 
       <PatientFormModal isOpen={editOpen} onClose={() => setEditOpen(false)} initialData={patient} />
-      <AppointmentFormModal
-        isOpen={bookAptOpen}
-        onClose={() => setBookAptOpen(false)}
-        defaultPatientId={patient.id}
-      />
+      <AppointmentFormModal isOpen={bookAptOpen} onClose={() => setBookAptOpen(false)} defaultPatientId={patient.id} />
+
+      {/* OP Visit Modal */}
+      <Modal
+        isOpen={opOpen}
+        onClose={() => setOpOpen(false)}
+        title={`New OP Visit · ${patient.fullName}`}
+        subtitle="Generate an outpatient number and queue consultation."
+        size="md"
+        footer={
+          <>
+            <Button variant="secondary" size="sm" onClick={() => setOpOpen(false)}>Cancel</Button>
+            <Button type="submit" form="profile-op-form" size="sm">Register OP Visit</Button>
+          </>
+        }
+      >
+        <form
+          id="profile-op-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            registerOPVisit({
+              patientId: patient.id,
+              doctorId: opForm.doctorId,
+              department: opForm.department,
+              visitDate: today,
+              symptoms: opForm.symptoms,
+              diagnosis: 'Pending physician assessment',
+              status: 'Waiting',
+            });
+            setOpOpen(false);
+          }}
+          className="space-y-3.5"
+        >
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-medium text-[#172B3A] mb-1">Department</label>
+              <select
+                value={opForm.department}
+                onChange={(e) => setOpForm({ ...opForm, department: e.target.value })}
+                className="w-full px-3 py-2 text-xs border border-[#E5EDF1] rounded-lg bg-white"
+              >
+                {departments.map((d) => <option key={d.id} value={d.name}>{d.name}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-[#172B3A] mb-1">Doctor *</label>
+              <select
+                value={opForm.doctorId}
+                onChange={(e) => setOpForm({ ...opForm, doctorId: e.target.value })}
+                className="w-full px-3 py-2 text-xs border border-[#E5EDF1] rounded-lg bg-white"
+              >
+                {doctors.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+              </select>
+            </div>
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-[#172B3A] mb-1">Chief Complaint *</label>
+            <textarea
+              rows={2}
+              required
+              value={opForm.symptoms}
+              onChange={(e) => setOpForm({ ...opForm, symptoms: e.target.value })}
+              placeholder="Primary reason for outpatient visit..."
+              className="w-full px-3 py-2 text-xs border border-[#E5EDF1] rounded-lg"
+            />
+          </div>
+        </form>
+      </Modal>
+
+      {/* Admit Patient Modal */}
+      <Modal
+        isOpen={admitOpen}
+        onClose={() => setAdmitOpen(false)}
+        title={`Admit Patient · ${patient.fullName}`}
+        subtitle="Allocate an open ward bed and assign attending physician."
+        size="md"
+        footer={
+          <>
+            <Button variant="secondary" size="sm" onClick={() => setAdmitOpen(false)}>Cancel</Button>
+            <Button type="submit" form="profile-admit-form" size="sm" disabled={availableBeds.length === 0}>
+              Confirm Admission
+            </Button>
+          </>
+        }
+      >
+        <form
+          id="profile-admit-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const created = admitPatient({
+              ...admitForm,
+              patientId: patient.id,
+              admissionDate: today,
+              status: 'Admitted',
+            });
+            if (created) setAdmitOpen(false);
+          }}
+          className="space-y-3.5"
+        >
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-medium text-[#172B3A] mb-1">Attending Doctor</label>
+              <select
+                value={admitForm.doctorId}
+                onChange={(e) => {
+                  const doc = doctors.find((d) => d.id === e.target.value);
+                  setAdmitForm({ ...admitForm, doctorId: e.target.value, department: doc?.department || admitForm.department });
+                }}
+                className="w-full px-3 py-2 text-xs border border-[#E5EDF1] rounded-lg bg-white"
+              >
+                {doctors.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-[#172B3A] mb-1">Available Bed</label>
+              <select
+                required
+                value={admitForm.bedId}
+                onChange={(e) => setAdmitForm({ ...admitForm, bedId: e.target.value })}
+                className="w-full px-3 py-2 text-xs border border-[#E5EDF1] rounded-lg bg-white"
+              >
+                {availableBeds.map((b) => (
+                  <option key={b.id} value={b.id}>{b.bedNumber} · {b.ward}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-[#172B3A] mb-1">Diagnosis *</label>
+            <input
+              required
+              value={admitForm.diagnosis}
+              onChange={(e) => setAdmitForm({ ...admitForm, diagnosis: e.target.value })}
+              className="w-full px-3 py-2 text-xs border border-[#E5EDF1] rounded-lg"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-[#172B3A] mb-1">Admission Reason *</label>
+            <input
+              required
+              value={admitForm.admissionReason}
+              onChange={(e) => setAdmitForm({ ...admitForm, admissionReason: e.target.value })}
+              className="w-full px-3 py-2 text-xs border border-[#E5EDF1] rounded-lg"
+            />
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 }
-

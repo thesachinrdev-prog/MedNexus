@@ -563,15 +563,7 @@ export default function AboutAndModulesSection() {
 
                 {/* Top Label */}
 
-                <div className="absolute top-5 left-5 flex items-center gap-2 rounded-full border border-white/20 bg-slate-950/30 backdrop-blur-xl px-3.5 py-2">
-
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-
-                  <span className="text-[10px] font-semibold tracking-wide text-white">
-                    Connected Healthcare
-                  </span>
-
-                </div>
+          
 
 
                 {/* Image Bottom Content */}

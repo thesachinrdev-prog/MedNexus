@@ -1,0 +1,80 @@
+.doctors-marquee-viewport {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  padding: 0.375rem 0;
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent 0%,
+    #000 5%,
+    #000 95%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent 0%,
+    #000 5%,
+    #000 95%,
+    transparent 100%
+  );
+}
+
+.doctors-marquee-track-forward {
+  display: flex;
+  align-items: stretch;
+  width: max-content;
+  will-change: transform;
+  animation: doctorsScrollLeft 48s linear infinite;
+}
+
+.doctors-marquee-track-reverse {
+  display: flex;
+  align-items: stretch;
+  width: max-content;
+  will-change: transform;
+  animation: doctorsScrollRight 56s linear infinite;
+}
+
+.doctors-marquee-viewport:hover .doctors-marquee-track-forward,
+.doctors-marquee-viewport:hover .doctors-marquee-track-reverse,
+.doctors-marquee-viewport:focus-within .doctors-marquee-track-forward,
+.doctors-marquee-viewport:focus-within .doctors-marquee-track-reverse {
+  animation-play-state: paused;
+}
+
+@keyframes doctorsScrollLeft {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+@keyframes doctorsScrollRight {
+  0% {
+    transform: translate3d(-50%, 0, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .doctors-marquee-viewport {
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+
+  .doctors-marquee-track-forward,
+  .doctors-marquee-track-reverse {
+    animation: none;
+    overflow-x: auto;
+    width: 100%;
+    padding: 0 1rem;
+  }
+
+  .doctors-carousel-clone {
+    display: none;
+  }
+}

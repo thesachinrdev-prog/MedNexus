@@ -1,0 +1,10 @@
+export { default as ReceptionistRegisterPage } from './pages/ReceptionistRegisterPage';
+export { default as ReceptionistCheckInPage } from './pages/ReceptionistCheckInPage';
+export { default as ReceptionistAppointmentsPage } from './pages/ReceptionistAppointmentsPage';
+export { default as ReceptionistDoctorsPage } from './pages/ReceptionistDoctorsPage';
+export { default as ReceptionistOPPage } from './pages/ReceptionistOPPage';
+export { default as ReceptionistIPPage } from './pages/ReceptionistIPPage';
+export { default as ReceptionistBillingPage } from './pages/ReceptionistBillingPage';
+export { default as ReceptionistMedicalHistoryPage } from './pages/ReceptionistMedicalHistoryPage';
+export { default as ReceptionistReportsPage } from './pages/ReceptionistReportsPage';
+export { default as ReceptionistSettingsPage } from './pages/ReceptionistSettingsPage';

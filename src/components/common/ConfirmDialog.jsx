@@ -1,6 +1,7 @@
 import React from 'react';
 import { AlertTriangle } from 'lucide-react';
 import Modal from './Modal';
+import Button from './Button';
 
 export default function ConfirmDialog({
   isOpen,
@@ -11,11 +12,6 @@ export default function ConfirmDialog({
   confirmLabel = 'Confirm',
   variant = 'danger',
 }) {
-  const btnStyle =
-    variant === 'danger'
-      ? 'bg-red-600 hover:bg-red-700 text-white'
-      : 'bg-teal-600 hover:bg-teal-700 text-white';
-
   return (
     <Modal
       isOpen={isOpen}
@@ -24,35 +20,31 @@ export default function ConfirmDialog({
       size="sm"
       footer={
         <>
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-3.5 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors"
-          >
+          <Button variant="secondary" size="sm" onClick={onClose}>
             Cancel
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
+            variant={variant === 'danger' ? 'danger' : 'primary'}
+            size="sm"
             onClick={() => {
               onConfirm?.();
               onClose?.();
             }}
-            className={`px-3.5 py-2 text-sm font-medium rounded-lg transition-colors ${btnStyle}`}
           >
             {confirmLabel}
-          </button>
+          </Button>
         </>
       }
     >
       <div className="flex items-start gap-3.5">
         <div
           className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${
-            variant === 'danger' ? 'bg-red-50 text-red-600' : 'bg-amber-50 text-amber-600'
+            variant === 'danger' ? 'bg-[#FEF2F2] text-[#DC6262]' : 'bg-[#FFFBEB] text-[#D99A35]'
           }`}
         >
           <AlertTriangle className="w-5 h-5" />
         </div>
-        <p className="text-sm text-slate-600 leading-relaxed pt-1">{message}</p>
+        <p className="text-[13.5px] text-[#64748B] leading-relaxed pt-1">{message}</p>
       </div>
     </Modal>
   );

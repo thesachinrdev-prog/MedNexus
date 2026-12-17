@@ -1,5 +1,8 @@
 import React from 'react';
+import { motion } from 'framer-motion';
 import { Inbox } from 'lucide-react';
+import Button from './Button';
+import { EASE_OUT } from '../../utils/motion';
 
 export default function EmptyState({
   icon: Icon = Inbox,
@@ -9,22 +12,23 @@ export default function EmptyState({
   onAction,
 }) {
   return (
-    <div className="flex flex-col items-center justify-center py-12 px-4 text-center">
-      <div className="w-12 h-12 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-400 mb-3">
+    <motion.div
+      initial={{ opacity: 0, y: 6 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.22, ease: EASE_OUT }}
+      className="flex flex-col items-center justify-center py-12 px-4 text-center"
+    >
+      <div className="w-12 h-12 rounded-xl bg-[#F1F6F9] border border-[#E5EDF1] flex items-center justify-center text-[#64748B] mb-3">
         <Icon className="w-6 h-6" />
       </div>
-      <h4 className="text-sm font-semibold text-ink-primary">{title}</h4>
-      <p className="text-xs text-slate-500 mt-1 max-w-sm">{description}</p>
+      <h4 className="text-sm font-semibold text-[#142B3B]">{title}</h4>
+      <p className="text-xs text-[#64748B] mt-1 max-w-sm leading-relaxed">{description}</p>
       {actionLabel && onAction && (
-        <button
-          type="button"
-          onClick={onAction}
-          className="mt-4 px-4 py-2 text-xs font-semibold text-white bg-teal-600 hover:bg-teal-700 rounded-lg transition-colors"
-        >
+        <Button size="sm" onClick={onAction} className="mt-4">
           {actionLabel}
-        </button>
+        </Button>
       )}
-    </div>
+    </motion.div>
   );
 }
 

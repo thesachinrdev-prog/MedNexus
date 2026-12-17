@@ -12,15 +12,17 @@ import {
   CheckCircle2,
   Clock,
   TestTube2,
+  ReceiptIndianRupee,
 } from 'lucide-react';
 import { useHospital } from '../../context/HospitalContext';
 import PageHeader from '../../components/common/PageHeader';
-import KpiCard from '../../components/common/KpiCard';
 import DataTable from '../../components/tables/DataTable';
 import Badge from '../../components/common/Badge';
 import Modal from '../../components/common/Modal';
 import ConfirmDialog from '../../components/common/ConfirmDialog';
+import Button from '../../components/common/Button';
 import { formatDate } from '../../utils/formatters';
+import { MetricFilterRibbon } from '../../modules/admin/components/AdminUI';
 
 const SAMPLE_TESTS = [
   'Complete Blood Count',
@@ -78,6 +80,7 @@ export default function LaboratoryPage() {
     getDoctorById,
     createLabRequest,
     updateLabRequest,
+    billLabRequest,
     deleteLabRequest,
   } = useHospital();
 
@@ -267,11 +270,21 @@ export default function LaboratoryPage() {
           <button
             type="button"
             onClick={() => setResultTarget(r)}
-            className="p-1.5 rounded-lg text-slate-500 hover:text-blue-700 hover:bg-blue-50"
+            className="p-1.5 rounded-lg text-slate-500 hover:text-[#147F80] hover:bg-[#F0FDFA]"
             title="Enter / Edit Sample Results"
           >
             <FileSpreadsheet className="w-4 h-4" />
           </button>
+          {!r.billedInvoiceId && (
+            <button
+              type="button"
+              onClick={() => billLabRequest(r.id, 650)}
+              className="p-1.5 rounded-lg text-slate-500 hover:text-[#16A37A] hover:bg-[#ECFDF5]"
+              title="Generate Lab Invoice"
+            >
+              <ReceiptIndianRupee className="w-4 h-4" />
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setViewReport(r)}
@@ -300,35 +313,34 @@ export default function LaboratoryPage() {
           title="Laboratory Management"
           subtitle="Track diagnostic test orders, specimen collection, sample test results, and printable reports."
           actions={
-            <button
-              type="button"
-              onClick={() => setCreateOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-teal-600 hover:bg-teal-700 rounded-lg shadow-sm"
-            >
-              <Plus className="w-3.5 h-3.5" />
+            <Button size="sm" icon={Plus} onClick={() => setCreateOpen(true)}>
               Create Test Request
-            </button>
+            </Button>
           }
         />
 
-        {/* Lab KPI Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <KpiCard title="Total Lab Orders" value={summary.total} change="Diagnostic Queue" comparison="all active requests" trend="up" icon={FlaskConical} accentColor="navy" />
-          <KpiCard title="Completed Reports" value={summary.completed} change="Verified" comparison="ready for physician" trend="up" icon={CheckCircle2} accentColor="emerald" />
-          <KpiCard title="Samples In Process" value={summary.processing} change="Analyzers Busy" comparison="collected / processing" trend="up" icon={TestTube2} accentColor="blue" />
-          <KpiCard title="New Requests" value={summary.requested} change="Collection Due" comparison="awaiting phlebotomy" trend="up" icon={Clock} accentColor="amber" />
-        </div>
+        {/* Interactive Specimen Workflow Ribbon */}
+        <MetricFilterRibbon
+          activeId={statusFilter}
+          onSelect={(val) => setStatusFilter(val)}
+          items={[
+            { id: 'All', label: 'All Lab Orders', value: summary.total, meta: 'diagnostic queue' },
+            { id: 'Requested', label: 'Phlebotomy Due', value: summary.requested, meta: 'sample pending', tone: 'warning' },
+            { id: 'Processing', label: 'In Analyzers', value: summary.processing, meta: 'processing' },
+            { id: 'Completed', label: 'Verified Reports', value: summary.completed, meta: 'ready for review', tone: 'success' },
+          ]}
+        />
 
         {/* Filters */}
-        <div className="bg-white rounded-xl border border-slate-200/90 p-4 shadow-card flex flex-col lg:flex-row lg:items-center gap-3">
+        <div className="bg-white rounded-xl border border-[#E5EDF1] p-4 shadow-card flex flex-col lg:flex-row lg:items-center gap-3">
           <div className="relative flex-1">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search by test ID, patient name, doctor, or test..."
-              className="w-full pl-9 pr-3 py-2 text-sm border border-slate-200 rounded-lg bg-slate-50/70 focus:bg-white focus:outline-none focus:border-teal-600"
+              className="w-full pl-9 pr-3 py-2 text-sm border border-[#E5EDF1] rounded-lg bg-[#F8FAFC] focus:bg-white focus:outline-none focus:border-[#147F80] transition-colors"
             />
           </div>
           <div className="flex flex-wrap items-center gap-2.5">

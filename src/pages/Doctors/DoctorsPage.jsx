@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
+import { motion } from 'framer-motion';
 import {
   Stethoscope,
   Search,
@@ -21,10 +22,18 @@ import DataTable from '../../components/tables/DataTable';
 import ConfirmDialog from '../../components/common/ConfirmDialog';
 import DoctorFormModal from '../../components/forms/DoctorFormModal';
 import Modal from '../../components/common/Modal';
+import Button from '../../components/common/Button';
 import { formatINR } from '../../utils/formatters';
+import { EASE_OUT, SPRING_SNAPPY } from '../../utils/motion';
 
 export default function DoctorsPage() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const doctorsBase = location.pathname.startsWith('/receptionist')
+    ? '/receptionist/doctors'
+    : location.pathname.startsWith('/admin')
+      ? '/admin/doctors'
+      : '/doctors';
   const { doctors, departments, deleteDoctor, updateDoctor } = useHospital();
 
   const [viewMode, setViewMode] = useState('grid');
@@ -131,7 +140,7 @@ export default function DoctorsPage() {
         <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
           <button
             type="button"
-            onClick={() => navigate(`/doctors/${r.id}`)}
+            onClick={() => navigate(`${doctorsBase}/${r.id}`)}
             className="p-1.5 rounded-lg text-slate-500 hover:text-teal-700 hover:bg-teal-50"
             title="View Profile"
           >
@@ -143,7 +152,7 @@ export default function DoctorsPage() {
               setEditingDoctor(r);
               setFormOpen(true);
             }}
-            className="p-1.5 rounded-lg text-slate-500 hover:text-blue-700 hover:bg-blue-50"
+            className="p-1.5 rounded-lg text-slate-500 hover:text-[#147F80] hover:bg-[#F0FDFA]"
             title="Edit Doctor"
           >
             <Edit3 className="w-4 h-4" />
@@ -168,53 +177,58 @@ export default function DoctorsPage() {
         subtitle={`${doctors.length} credentialed consultants across ${departments.length} clinical departments.`}
         actions={
           <div className="flex items-center gap-2">
-            <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
-              <button
-                type="button"
-                onClick={() => setViewMode('grid')}
-                className={`p-1.5 rounded-md ${
-                  viewMode === 'grid' ? 'bg-navy-900 text-white' : 'text-slate-500 hover:text-ink-primary'
-                }`}
-                title="Card View"
-              >
-                <LayoutGrid className="w-4 h-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewMode('table')}
-                className={`p-1.5 rounded-md ${
-                  viewMode === 'table' ? 'bg-navy-900 text-white' : 'text-slate-500 hover:text-ink-primary'
-                }`}
-                title="Table View"
-              >
-                <List className="w-4 h-4" />
-              </button>
+            <div className="inline-flex rounded-lg border border-[#E5EDF1] bg-[#F8FAFC] p-0.5">
+              {[
+                { id: 'grid', label: 'Card View', Icon: LayoutGrid },
+                { id: 'table', label: 'Table View', Icon: List },
+              ].map(({ id, label, Icon }) => {
+                const active = viewMode === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => setViewMode(id)}
+                    className={`relative p-1.5 rounded-md transition-colors ${
+                      active ? 'text-white' : 'text-[#64748B] hover:text-[#142B3B]'
+                    }`}
+                    title={label}
+                  >
+                    {active && (
+                      <motion.span
+                        layoutId="doctors-view-tab"
+                        transition={SPRING_SNAPPY}
+                        className="absolute inset-0 rounded-md bg-[#142B3B]"
+                      />
+                    )}
+                    <Icon className="relative z-10 w-4 h-4" />
+                  </button>
+                );
+              })}
             </div>
-            <button
-              type="button"
+            <Button
+              size="sm"
+              icon={Plus}
               onClick={() => {
                 setEditingDoctor(null);
                 setFormOpen(true);
               }}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-teal-600 hover:bg-teal-700 rounded-lg shadow-sm"
             >
-              <Plus className="w-3.5 h-3.5" />
               Add Doctor
-            </button>
+            </Button>
           </div>
         }
       />
 
       {/* Search & Filters */}
-      <div className="bg-white rounded-xl border border-slate-200/90 p-4 shadow-card flex flex-col lg:flex-row lg:items-center gap-3">
+      <div className="bg-white rounded-xl border border-[#E5EDF1] p-4 shadow-card flex flex-col lg:flex-row lg:items-center gap-3">
         <div className="relative flex-1">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search doctors by name, specialization, or ID..."
-            className="w-full pl-9 pr-3 py-2 text-sm border border-slate-200 rounded-lg bg-slate-50/70 focus:bg-white focus:outline-none focus:border-teal-600"
+            className="w-full pl-9 pr-3 py-2 text-sm border border-[#E5EDF1] rounded-lg bg-[#F8FAFC] focus:bg-white focus:outline-none focus:border-[#147F80] transition-colors"
           />
         </div>
 
@@ -263,14 +277,18 @@ export default function DoctorsPage() {
           columns={tableColumns}
           data={filteredDoctors}
           pageSize={8}
-          onRowClick={(r) => navigate(`/doctors/${r.id}`)}
+          onRowClick={(r) => navigate(`${doctorsBase}/${r.id}`)}
         />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-          {filteredDoctors.map((doc) => (
-            <div
+          {filteredDoctors.map((doc, idx) => (
+            <motion.div
               key={doc.id}
-              className="bg-white rounded-xl border border-slate-200/90 p-5 shadow-card hover:shadow-card-hover hover:border-slate-300 transition-all flex flex-col justify-between"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.22, delay: Math.min(idx * 0.03, 0.24), ease: EASE_OUT }}
+              whileHover={{ y: -2, transition: SPRING_SNAPPY }}
+              className="bg-white rounded-xl border border-[#E5EDF1] p-5 shadow-card hover:shadow-card-hover hover:border-[#BFD3DC] transition-all flex flex-col justify-between"
             >
               <div>
                 <div className="flex items-start justify-between gap-3">
@@ -322,7 +340,7 @@ export default function DoctorsPage() {
               <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
                 <button
                   type="button"
-                  onClick={() => navigate(`/doctors/${doc.id}`)}
+                  onClick={() => navigate(`${doctorsBase}/${doc.id}`)}
                   className="flex-1 py-1.5 px-3 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 text-xs font-semibold text-ink-primary inline-flex items-center justify-center gap-1.5"
                 >
                   <Stethoscope className="w-3.5 h-3.5 text-teal-600" />
@@ -342,7 +360,7 @@ export default function DoctorsPage() {
                     setEditingDoctor(doc);
                     setFormOpen(true);
                   }}
-                  className="p-1.5 rounded-lg text-slate-500 hover:text-blue-700 hover:bg-blue-50"
+                  className="p-1.5 rounded-lg text-slate-500 hover:text-[#147F80] hover:bg-[#F0FDFA]"
                   title="Edit"
                 >
                   <Edit3 className="w-4 h-4" />
@@ -356,7 +374,7 @@ export default function DoctorsPage() {
                   <Trash2 className="w-4 h-4" />
                 </button>
               </div>
-            </div>
+            </motion.div>
           ))}
         </div>
       )}

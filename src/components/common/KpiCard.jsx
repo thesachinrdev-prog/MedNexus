@@ -1,5 +1,8 @@
 import React from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
 import { TrendingUp, TrendingDown } from 'lucide-react';
+import AnimatedCounter from './AnimatedCounter';
+import { EASE_OUT, SPRING_SNAPPY } from '../../utils/motion';
 
 export default function KpiCard({
   title,
@@ -9,56 +12,75 @@ export default function KpiCard({
   trend = 'up',
   icon: Icon,
   accentColor = 'teal',
+  sparkline = null,
   onClick,
 }) {
+  const shouldReduceMotion = useReducedMotion();
+
   const accentStyles = {
-    teal: 'bg-teal-50 text-teal-700 border-teal-100',
-    navy: 'bg-slate-100 text-navy-900 border-slate-200',
-    blue: 'bg-blue-50 text-blue-600 border-blue-100',
-    amber: 'bg-amber-50 text-amber-600 border-amber-100',
-    emerald: 'bg-emerald-50 text-emerald-600 border-emerald-100',
-    rose: 'bg-rose-50 text-rose-600 border-rose-100',
+    teal: 'bg-[#F0FDFA] text-[#147F80] border-[#CCFBF1]',
+    navy: 'bg-[#F1F6F9] text-[#172B3A] border-[#E5EDF1]',
+    blue: 'bg-[#EFF6FF] text-[#3B82F6] border-[#DBEAFE]',
+    amber: 'bg-[#FFFBEB] text-[#E5A23C] border-[#FDE68A]',
+    emerald: 'bg-[#ECFDF5] text-[#16A37A] border-[#A7F3D0]',
+    rose: 'bg-[#FEF2F2] text-[#DC5555] border-[#FECACA]',
   };
 
   const isPositive = trend === 'up';
 
   return (
-    <div
+    <motion.div
+      initial={shouldReduceMotion ? false : { opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.24, ease: EASE_OUT }}
+      whileHover={
+        shouldReduceMotion
+          ? undefined
+          : onClick
+          ? { y: -2.5, transition: SPRING_SNAPPY }
+          : { y: -1.5, transition: SPRING_SNAPPY }
+      }
+      whileTap={onClick && !shouldReduceMotion ? { scale: 0.99 } : undefined}
       onClick={onClick}
-      className={`bg-white rounded-xl border border-slate-200/90 p-5 shadow-card transition-all duration-200 hover:shadow-card-hover hover:border-slate-300/90 ${
+      className={`group bg-white rounded-[14px] border border-[#E5EDF1] p-5 shadow-[0_1px_2px_rgba(23,43,58,0.03)] transition-all duration-200 hover:shadow-[0_10px_24px_-12px_rgba(23,43,58,0.14)] hover:border-[#BFD3DC] ${
         onClick ? 'cursor-pointer' : ''
       }`}
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-xs font-medium uppercase tracking-wider text-slate-500">{title}</p>
-          <p className="mt-2 text-2xl font-bold tracking-tight text-ink-primary tabular-nums">
-            {value}
+          <p className="text-[12px] font-medium text-[#64748B] truncate">{title}</p>
+          <p className="mt-2 text-[28px] sm:text-[30px] font-semibold tracking-[-0.03em] leading-none text-[#172B3A] tabular-nums truncate">
+            <AnimatedCounter value={value} />
           </p>
         </div>
         {Icon && (
           <div
-            className={`w-10 h-10 rounded-lg border flex items-center justify-center shrink-0 ${
+            className={`w-9 h-9 rounded-[10px] border flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-105 ${
               accentStyles[accentColor] || accentStyles.teal
             }`}
           >
-            <Icon className="w-5 h-5" />
+            <Icon className="w-[18px] h-[18px]" />
           </div>
         )}
       </div>
 
-      <div className="mt-3.5 pt-3 border-t border-slate-100 flex items-center justify-between gap-2 text-xs">
+      {sparkline && <div className="mt-3 h-7">{sparkline}</div>}
+
+      <div className="mt-4 pt-3 border-t border-[#F1F5F9] flex items-center justify-between gap-2 text-[11.5px]">
         <span
-          className={`inline-flex items-center gap-1 font-semibold ${
-            isPositive ? 'text-emerald-600' : 'text-red-600'
+          className={`inline-flex items-center gap-1 font-semibold tabular-nums ${
+            isPositive ? 'text-[#16A37A]' : 'text-[#DC5555]'
           }`}
         >
-          {isPositive ? <TrendingUp className="w-3.5 h-3.5" /> : <TrendingDown className="w-3.5 h-3.5" />}
+          {isPositive ? (
+            <TrendingUp className="w-3.5 h-3.5" />
+          ) : (
+            <TrendingDown className="w-3.5 h-3.5" />
+          )}
           {change}
         </span>
-        <span className="text-slate-400 truncate">{comparison}</span>
+        <span className="text-[#64748B] truncate">{comparison}</span>
       </div>
-    </div>
+    </motion.div>
   );
 }
-

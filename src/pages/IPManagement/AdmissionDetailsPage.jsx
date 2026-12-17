@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import {
   ArrowLeft,
   BedDouble,
@@ -20,6 +20,12 @@ import { formatDate } from '../../utils/formatters';
 export default function AdmissionDetailsPage() {
   const { admissionId } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
+  const ipBase = location.pathname.startsWith('/receptionist')
+    ? '/receptionist/ip'
+    : location.pathname.startsWith('/admin')
+      ? '/admin/ip-management'
+      : '/ip-management';
   const {
     admissions,
     beds,
@@ -53,7 +59,7 @@ export default function AdmissionDetailsPage() {
           title="Admission record not found"
           description="The requested admission ID does not exist."
           actionLabel="Back to IP Management"
-          onAction={() => navigate('/ip-management')}
+          onAction={() => navigate(ipBase)}
         />
       </div>
     );
@@ -74,7 +80,7 @@ export default function AdmissionDetailsPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <button
           type="button"
-          onClick={() => navigate('/ip-management')}
+          onClick={() => navigate(ipBase)}
           className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-ink-primary"
         >
           <ArrowLeft className="w-4 h-4" />
@@ -91,7 +97,7 @@ export default function AdmissionDetailsPage() {
               }}
               className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-ink-primary bg-white border border-slate-200 rounded-lg hover:bg-slate-50"
             >
-              <ArrowLeftRight className="w-3.5 h-3.5 text-blue-600" />
+              <ArrowLeftRight className="w-3.5 h-3.5 text-[#147F80]" />
               Transfer Ward/Bed
             </button>
             <button
@@ -136,7 +142,7 @@ export default function AdmissionDetailsPage() {
               </div>
             </div>
             <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-slate-50 border border-slate-200/80">
-              <Stethoscope className="w-4 h-4 text-blue-600" />
+              <Stethoscope className="w-4 h-4 text-[#147F80]" />
               <div>
                 <p className="text-[10px] text-slate-500">Attending Doctor</p>
                 <p className="font-semibold text-ink-primary">{doctor?.name}</p>

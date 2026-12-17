@@ -1,94 +1,118 @@
 import React from 'react';
 
 const STATUS_STYLES = {
-  // Greens / Success
-  Active: 'bg-emerald-50 text-emerald-700 border-emerald-200/80',
-  Available: 'bg-emerald-50 text-emerald-700 border-emerald-200/80',
-  Completed: 'bg-emerald-50 text-emerald-700 border-emerald-200/80',
-  Paid: 'bg-emerald-50 text-emerald-700 border-emerald-200/80',
-  'In Stock': 'bg-emerald-50 text-emerald-700 border-emerald-200/80',
-  Normal: 'bg-emerald-50 text-emerald-700 border-emerald-200/80',
-  Collected: 'bg-emerald-50 text-emerald-700 border-emerald-200/80',
-  'Ready for Discharge': 'bg-teal-50 text-teal-700 border-teal-200',
+  // Greens (#16A37A)
+  Active: 'bg-[#ECFDF5] text-[#16A37A] border-[#A7F3D0]',
+  Available: 'bg-[#ECFDF5] text-[#16A37A] border-[#A7F3D0]',
+  Completed: 'bg-[#ECFDF5] text-[#16A37A] border-[#A7F3D0]',
+  Paid: 'bg-[#ECFDF5] text-[#16A37A] border-[#A7F3D0]',
+  'In Stock': 'bg-[#ECFDF5] text-[#16A37A] border-[#A7F3D0]',
+  Normal: 'bg-[#ECFDF5] text-[#16A37A] border-[#A7F3D0]',
+  Collected: 'bg-[#ECFDF5] text-[#16A37A] border-[#A7F3D0]',
+  'On Duty': 'bg-[#ECFDF5] text-[#16A37A] border-[#A7F3D0]',
+  'In Shift': 'bg-[#F0FDFA] text-[#147F80] border-[#99F6E4]',
+  Restock: 'bg-[#ECFDF5] text-[#16A37A] border-[#A7F3D0]',
+  Confirmed: 'bg-[#ECFDF5] text-[#16A37A] border-[#A7F3D0]',
+  'Checked In': 'bg-[#F0FDFA] text-[#147F80] border-[#99F6E4]',
+  'Ready for Discharge': 'bg-[#F0FDFA] text-[#147F80] border-[#99F6E4]',
 
-  // Blues / Information
-  Upcoming: 'bg-blue-50 text-blue-700 border-blue-200/80',
-  Admitted: 'bg-blue-50 text-blue-700 border-blue-200/80',
-  'Under Treatment': 'bg-blue-50 text-blue-700 border-blue-200/80',
-  'In Consultation': 'bg-blue-50 text-blue-700 border-blue-200/80',
-  Outpatient: 'bg-sky-50 text-sky-700 border-sky-200/80',
-  Processing: 'bg-blue-50 text-blue-700 border-blue-200/80',
-  'Sample Collected': 'bg-sky-50 text-sky-700 border-sky-200/80',
-  Occupied: 'bg-rose-50 text-rose-700 border-rose-200/80',
+  // Blues (#5287C7)
+  Upcoming: 'bg-[#EFF6FF] text-[#5287C7] border-[#BFDBFE]',
+  Admitted: 'bg-[#EFF6FF] text-[#5287C7] border-[#BFDBFE]',
+  'Under Treatment': 'bg-[#EFF6FF] text-[#5287C7] border-[#BFDBFE]',
+  'In Consultation': 'bg-[#EFF6FF] text-[#5287C7] border-[#BFDBFE]',
+  Outpatient: 'bg-[#F1F6F9] text-[#5287C7] border-[#E5EDF1]',
+  Processing: 'bg-[#EFF6FF] text-[#5287C7] border-[#BFDBFE]',
+  'Sample Collected': 'bg-[#F1F6F9] text-[#5287C7] border-[#E5EDF1]',
+  Dispense: 'bg-[#EFF6FF] text-[#5287C7] border-[#BFDBFE]',
+  Routine: 'bg-[#F1F6F9] text-[#64748B] border-[#E5EDF1]',
+  Invited: 'bg-[#EFF6FF] text-[#5287C7] border-[#BFDBFE]',
+  Occupied: 'bg-[#FEF2F2] text-[#DC5555] border-[#FECACA]',
 
-  // Ambers / Warnings
-  Pending: 'bg-amber-50 text-amber-700 border-amber-200/80',
-  Waiting: 'bg-amber-50 text-amber-700 border-amber-200/80',
-  'Partially Paid': 'bg-amber-50 text-amber-700 border-amber-200/80',
-  'Low Stock': 'bg-amber-50 text-amber-700 border-amber-200/80',
-  'Expiring Soon': 'bg-orange-50 text-orange-700 border-orange-200/80',
-  Reserved: 'bg-amber-50 text-amber-700 border-amber-200/80',
-  Requested: 'bg-slate-100 text-slate-700 border-slate-200',
+  // Warnings (#E5A23C)
+  Pending: 'bg-[#FFFBEB] text-[#D99A35] border-[#FDE68A]',
+  Waiting: 'bg-[#FFFBEB] text-[#D99A35] border-[#FDE68A]',
+  'Partially Paid': 'bg-[#FFFBEB] text-[#D99A35] border-[#FDE68A]',
+  'Low Stock': 'bg-[#FFFBEB] text-[#D99A35] border-[#FDE68A]',
+  'Expiring Soon': 'bg-[#FFF7ED] text-[#D99A35] border-[#FED7AA]',
+  Reserved: 'bg-[#FFFBEB] text-[#D99A35] border-[#FDE68A]',
+  Requested: 'bg-[#F1F6F9] text-[#64748B] border-[#E5EDF1]',
+  'Not Arrived': 'bg-[#F1F6F9] text-[#64748B] border-[#E5EDF1]',
 
-  // Reds / Danger
-  Cancelled: 'bg-red-50 text-red-700 border-red-200/80',
-  'Out of Stock': 'bg-red-50 text-red-700 border-red-200/80',
-  Abnormal: 'bg-red-50 text-red-700 border-red-200/80',
-  Critical: 'bg-red-100 text-red-800 border-red-300',
-  Rejected: 'bg-red-50 text-red-700 border-red-200/80',
+  // Danger (#DC5555)
+  Cancelled: 'bg-[#FEF2F2] text-[#DC5555] border-[#FECACA]',
+  Suspended: 'bg-[#FEF2F2] text-[#DC5555] border-[#FECACA]',
+  High: 'bg-[#FFFBEB] text-[#D99A35] border-[#FDE68A]',
+  Urgent: 'bg-[#FEF2F2] text-[#DC5555] border-[#FECACA]',
+  Overdue: 'bg-[#FEF2F2] text-[#DC5555] border-[#FECACA]',
+  'Out of Stock': 'bg-[#FEF2F2] text-[#DC5555] border-[#FECACA]',
+  Abnormal: 'bg-[#FEF2F2] text-[#DC5555] border-[#FECACA]',
+  Critical: 'bg-[#FEE2E2] text-[#DC5555] border-[#FCA5A5]',
+  Rejected: 'bg-[#FEF2F2] text-[#DC5555] border-[#FECACA]',
 
-  // Neutral / Slate
-  Discharged: 'bg-slate-100 text-slate-700 border-slate-200',
-  'On Leave': 'bg-slate-100 text-slate-600 border-slate-200',
-  Maintenance: 'bg-slate-100 text-slate-700 border-slate-300',
+  // Neutral
+  Discharged: 'bg-[#F1F6F9] text-[#64748B] border-[#E5EDF1]',
+  'On Leave': 'bg-[#F1F6F9] text-[#64748B] border-[#E5EDF1]',
+  Maintenance: 'bg-[#F1F6F9] text-[#64748B] border-[#CBD5E1]',
 };
 
 const DOT_STYLES = {
-  Active: 'bg-emerald-500',
-  Available: 'bg-emerald-500',
-  Completed: 'bg-emerald-500',
-  Paid: 'bg-emerald-500',
-  'In Stock': 'bg-emerald-500',
-  Normal: 'bg-emerald-500',
-  Collected: 'bg-emerald-500',
-  'Ready for Discharge': 'bg-teal-600',
-  Upcoming: 'bg-blue-500',
-  Admitted: 'bg-blue-500',
-  'Under Treatment': 'bg-blue-500',
-  'In Consultation': 'bg-blue-500',
-  Outpatient: 'bg-sky-500',
-  Processing: 'bg-blue-500',
-  'Sample Collected': 'bg-sky-500',
-  Occupied: 'bg-rose-500',
-  Pending: 'bg-amber-500',
-  Waiting: 'bg-amber-500',
-  'Partially Paid': 'bg-amber-500',
-  'Low Stock': 'bg-amber-500',
-  'Expiring Soon': 'bg-orange-500',
-  Reserved: 'bg-amber-500',
-  Requested: 'bg-slate-400',
-  Cancelled: 'bg-red-500',
-  'Out of Stock': 'bg-red-500',
-  Abnormal: 'bg-red-500',
-  Critical: 'bg-red-600',
-  Rejected: 'bg-red-500',
-  Discharged: 'bg-slate-400',
-  'On Leave': 'bg-slate-400',
-  Maintenance: 'bg-slate-500',
+  Active: 'bg-[#16A37A]',
+  'On Duty': 'bg-[#16A37A]',
+  'In Shift': 'bg-[#147F80]',
+  Restock: 'bg-[#16A37A]',
+  Confirmed: 'bg-[#16A37A]',
+  Dispense: 'bg-[#5287C7]',
+  Suspended: 'bg-[#DC5555]',
+  Urgent: 'bg-[#DC5555]',
+  High: 'bg-[#E5A23C]',
+  Routine: 'bg-[#64748B]',
+  Available: 'bg-[#16A37A]',
+  Completed: 'bg-[#16A37A]',
+  Paid: 'bg-[#16A37A]',
+  'In Stock': 'bg-[#16A37A]',
+  Normal: 'bg-[#16A37A]',
+  Collected: 'bg-[#16A37A]',
+  'Checked In': 'bg-[#147F80]',
+  'Ready for Discharge': 'bg-[#147F80]',
+  Upcoming: 'bg-[#5287C7]',
+  Admitted: 'bg-[#5287C7]',
+  'Under Treatment': 'bg-[#5287C7]',
+  'In Consultation': 'bg-[#5287C7]',
+  Outpatient: 'bg-[#5287C7]',
+  Processing: 'bg-[#5287C7]',
+  'Sample Collected': 'bg-[#5287C7]',
+  Occupied: 'bg-[#DC5555]',
+  Pending: 'bg-[#E5A23C]',
+  Waiting: 'bg-[#E5A23C]',
+  'Partially Paid': 'bg-[#E5A23C]',
+  'Low Stock': 'bg-[#E5A23C]',
+  'Expiring Soon': 'bg-[#E5A23C]',
+  Reserved: 'bg-[#E5A23C]',
+  Requested: 'bg-[#64748B]',
+  'Not Arrived': 'bg-[#64748B]',
+  Cancelled: 'bg-[#DC5555]',
+  Overdue: 'bg-[#DC5555]',
+  'Out of Stock': 'bg-[#DC5555]',
+  Abnormal: 'bg-[#DC5555]',
+  Critical: 'bg-[#DC5555]',
+  Rejected: 'bg-[#DC5555]',
+  Discharged: 'bg-[#64748B]',
+  'On Leave': 'bg-[#64748B]',
+  Maintenance: 'bg-[#64748B]',
 };
 
 export default function Badge({ status, label, className = '', showDot = true }) {
   const text = label || status || 'Unknown';
-  const style = STATUS_STYLES[text] || 'bg-slate-100 text-slate-700 border-slate-200';
-  const dot = DOT_STYLES[text] || 'bg-slate-400';
+  const style = STATUS_STYLES[text] || 'bg-[#F1F6F9] text-[#64748B] border-[#E5EDF1]';
+  const dot = DOT_STYLES[text] || 'bg-[#64748B]';
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium border whitespace-nowrap ${style} ${className}`}
+      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11.5px] font-medium border whitespace-nowrap transition-colors ${style} ${className}`}
     >
       {showDot && <span className={`w-1.5 h-1.5 rounded-full ${dot}`} />}
       {text}
     </span>
   );
 }
-

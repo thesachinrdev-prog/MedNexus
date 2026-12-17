@@ -1,0 +1,10 @@
+export { default as DoctorPatientsPage } from './pages/DoctorPatientsPage';
+export { default as DoctorAppointmentsPage } from './pages/DoctorAppointmentsPage';
+export { default as DoctorConsultationWorkspacePage } from './pages/DoctorConsultationWorkspacePage';
+export { default as DoctorPrescriptionsPage } from './pages/DoctorPrescriptionsPage';
+export { default as DoctorLabRequestsPage } from './pages/DoctorLabPage';
+export { default as DoctorRecordsPage } from './pages/DoctorRecordsPage';
+export { default as DoctorSchedulePage } from './pages/DoctorSchedulePage';
+export { default as DoctorReferralsPage } from './pages/DoctorReferralsPage';
+export { default as DoctorNotificationsPage } from './pages/DoctorNotificationsPage';
+export { default as DoctorMyProfilePage } from './pages/DoctorProfilePage';

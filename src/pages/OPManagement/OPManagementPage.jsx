@@ -14,12 +14,13 @@ import {
 } from 'lucide-react';
 import { useHospital } from '../../context/HospitalContext';
 import PageHeader from '../../components/common/PageHeader';
-import KpiCard from '../../components/common/KpiCard';
 import DataTable from '../../components/tables/DataTable';
 import Badge from '../../components/common/Badge';
 import Avatar from '../../components/common/Avatar';
 import Modal from '../../components/common/Modal';
+import Button from '../../components/common/Button';
 import { formatDate } from '../../utils/formatters';
+import { MetricFilterRibbon } from '../../modules/admin/components/AdminUI';
 
 export default function OPManagementPage() {
   const {
@@ -208,7 +209,7 @@ export default function OPManagementPage() {
               setEditingVisit(r);
               setFormOpen(true);
             }}
-            className="p-1.5 rounded-lg text-slate-500 hover:text-blue-700 hover:bg-blue-50"
+            className="p-1.5 rounded-lg text-slate-500 hover:text-[#147F80] hover:bg-[#F0FDFA]"
             title="Update Consultation"
           >
             <Edit3 className="w-4 h-4" />
@@ -234,70 +235,41 @@ export default function OPManagementPage() {
         title="Outpatient (OP) Management"
         subtitle="Manage walk-in registrations, OP token generation, consultations, and e-prescriptions."
         actions={
-          <button
-            type="button"
+          <Button
+            size="sm"
+            icon={Plus}
             onClick={() => {
               setEditingVisit(null);
               setFormOpen(true);
             }}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-teal-600 hover:bg-teal-700 rounded-lg shadow-sm"
           >
-            <Plus className="w-3.5 h-3.5" />
             New OP Registration
-          </button>
+          </Button>
         }
       />
 
-      {/* 4 OP KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <KpiCard
-          title="Today's OP Registrations"
-          value={kpis.todaysCount}
-          change="Active Desk"
-          comparison="tokens issued today"
-          trend="up"
-          icon={ClipboardList}
-          accentColor="teal"
-        />
-        <KpiCard
-          title="Completed Consultations"
-          value={kpis.completed}
-          change="Signed off"
-          comparison="prescriptions issued"
-          trend="up"
-          icon={CheckCircle2}
-          accentColor="emerald"
-        />
-        <KpiCard
-          title="Waiting / In-Room"
-          value={kpis.waiting}
-          change="Live Queue"
-          comparison="awaiting doctor"
-          trend="up"
-          icon={Users}
-          accentColor="blue"
-        />
-        <KpiCard
-          title="Pending Follow-ups"
-          value={kpis.pending}
-          change="Pending"
-          comparison="clinical review"
-          trend="up"
-          icon={Clock}
-          accentColor="amber"
-        />
-      </div>
+      {/* Interactive OP Queue Strip */}
+      <MetricFilterRibbon
+        activeId={statusFilter}
+        onSelect={(val) => setStatusFilter(val)}
+        items={[
+          { id: 'All', label: "Today's OP Tokens", value: kpis.todaysCount, meta: 'issued today' },
+          { id: 'Waiting', label: 'Waiting / In-Room', value: kpis.waiting, meta: 'live queue', tone: 'warning' },
+          { id: 'Pending', label: 'Pending Review', value: kpis.pending, meta: 'awaiting notes' },
+          { id: 'Completed', label: 'Completed Visits', value: kpis.completed, meta: 'signed off', tone: 'success' },
+        ]}
+      />
 
       {/* Filters */}
-      <div className="bg-white rounded-xl border border-slate-200/90 p-4 shadow-card flex flex-col lg:flex-row lg:items-center gap-3">
+      <div className="bg-white rounded-xl border border-[#E5EDF1] p-4 shadow-card flex flex-col lg:flex-row lg:items-center gap-3">
         <div className="relative flex-1">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search by OP number, patient, doctor, or diagnosis..."
-            className="w-full pl-9 pr-3 py-2 text-sm border border-slate-200 rounded-lg bg-slate-50/70 focus:bg-white focus:outline-none focus:border-teal-600"
+            className="w-full pl-9 pr-3 py-2 text-sm border border-[#E5EDF1] rounded-lg bg-[#F8FAFC] focus:bg-white focus:outline-none focus:border-[#147F80] transition-colors"
           />
         </div>
 

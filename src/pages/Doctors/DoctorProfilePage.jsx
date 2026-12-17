@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import {
   ArrowLeft,
   Phone,
@@ -22,6 +22,12 @@ import { formatDate, formatINR } from '../../utils/formatters';
 export default function DoctorProfilePage() {
   const { doctorId } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
+  const doctorsBase = location.pathname.startsWith('/receptionist')
+    ? '/receptionist/doctors'
+    : location.pathname.startsWith('/admin')
+      ? '/admin/doctors'
+      : '/doctors';
   const { doctors, appointments, admissions, opVisits, getPatientById } = useHospital();
 
   const doctor = doctors.find((d) => d.id === doctorId);
@@ -50,7 +56,7 @@ export default function DoctorProfilePage() {
           title="Doctor profile not found"
           description="This doctor ID could not be located."
           actionLabel="Back to Doctors"
-          onAction={() => navigate('/doctors')}
+          onAction={() => navigate(doctorsBase)}
         />
       </div>
     );
@@ -61,7 +67,7 @@ export default function DoctorProfilePage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <button
           type="button"
-          onClick={() => navigate('/doctors')}
+          onClick={() => navigate(doctorsBase)}
           className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-ink-primary"
         >
           <ArrowLeft className="w-4 h-4" />
@@ -136,7 +142,7 @@ export default function DoctorProfilePage() {
             </div>
             <div>
               <p className="text-[11px] text-slate-500 flex items-center gap-1">
-                <BedDouble className="w-3 h-3 text-blue-600" /> Active IP
+                <BedDouble className="w-3 h-3 text-[#147F80]" /> Active IP
               </p>
               <p className="text-lg font-bold text-ink-primary">{stats.activeIP}</p>
             </div>

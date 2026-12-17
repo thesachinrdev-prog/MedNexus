@@ -31,7 +31,6 @@ import {
   Clock3,
   TrendingUp,
   Stethoscope,
-  ChevronRight,
   HeartPulse,
   ActivitySquare,
 } from 'lucide-react';
@@ -55,8 +54,8 @@ import { formatINR } from '../../utils/formatters';
 import mednexusLogo from '../../assets/mednexus-logo.png';
 import mednexusBg from '../../assets/landing/mednexusimg.png';
 
-import Modal from '../../components/common/Modal';
 import Badge from '../../components/common/Badge';
+import LandingFooter from './LandingFooter';
 
 
 const ADMIN_BENEFITS = [
@@ -129,9 +128,8 @@ const stagger = {
 
 function SectionLabel({ children, light = false }) {
   return (
-    <div className={`inline-flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.2em] ${
-      light ? 'text-teal-300' : 'text-teal-700'
-    }`}>
+    <div className={`inline-flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.2em] ${light ? 'text-teal-300' : 'text-teal-700'
+      }`}>
       <span className={`w-6 h-px ${light ? 'bg-teal-400' : 'bg-teal-600'}`} />
       {children}
     </div>
@@ -264,8 +262,6 @@ export default function HighlightsAndFooterSection() {
     email: '',
     message: '',
   });
-
-  const [legalModal, setLegalModal] = useState(null);
 
   const metrics = useMemo(() => {
     const occupied = beds.filter(
@@ -502,7 +498,7 @@ export default function HighlightsAndFooterSection() {
                       </div>
                     </div>
 
-                    
+
 
                   </div>
 
@@ -626,7 +622,7 @@ export default function HighlightsAndFooterSection() {
                 }}
                 className="absolute -bottom-7 -left-4 sm:-left-10 rounded-2xl border border-white bg-white/95 backdrop-blur-xl p-4 shadow-2xl"
               >
-                
+
               </motion.div>
 
             </motion.div>
@@ -737,7 +733,7 @@ export default function HighlightsAndFooterSection() {
           PLATFORM HIGHLIGHTS
       ===================================================== */}
 
-      <section className="relative overflow-hidden bg-[#F5F8FA] py-24 sm:py-28">
+      <section id="features" className="relative overflow-hidden bg-[#F5F8FA] py-24 sm:py-28">
 
         <div className="absolute -top-40 -left-40 w-[500px] h-[500px] rounded-full bg-teal-100/50 blur-[120px]" />
 
@@ -809,11 +805,10 @@ export default function HighlightsAndFooterSection() {
                     key={tab.id}
                     type="button"
                     onClick={() => setActiveHighlight(tab.id)}
-                    className={`relative flex shrink-0 items-center gap-2 rounded-xl px-4 py-3 text-xs font-semibold transition-all duration-300 ${
-                      active
+                    className={`relative flex shrink-0 items-center gap-2 rounded-xl px-4 py-3 text-xs font-semibold transition-all duration-300 ${active
                         ? 'bg-slate-950 text-white shadow-lg shadow-slate-900/10'
                         : 'bg-slate-50 text-slate-500 hover:bg-slate-100 hover:text-slate-900'
-                    }`}
+                      }`}
                   >
                     <Icon
                       size={15}
@@ -1769,286 +1764,7 @@ export default function HighlightsAndFooterSection() {
       </section>
 
 
-      {/* =====================================================
-          FINAL CTA
-      ===================================================== */}
-
-      <section className="bg-white px-4 sm:px-6 lg:px-8 pb-24">
-
-        <div className="relative isolate max-w-7xl mx-auto overflow-hidden rounded-[30px] bg-[#091722] px-7 py-16 sm:px-14 sm:py-20">
-
-          <div className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_top_right,rgba(13,148,136,0.35),transparent_55%)]" />
-
-          <div className="absolute -right-20 -bottom-60 w-[500px] h-[500px] rounded-full border border-white/[0.07]" />
-          <div className="absolute -right-10 -bottom-50 w-[400px] h-[400px] rounded-full border border-white/[0.07]" />
-
-          <motion.div
-            initial={reduceMotion ? false : { opacity: 0, y: 25 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.65 }}
-            className="relative max-w-2xl"
-          >
-
-            <div className="inline-flex items-center gap-2 rounded-full border border-teal-400/20 bg-teal-400/10 px-4 py-2 text-[10px] font-bold uppercase tracking-widest text-teal-300">
-              <Sparkles size={13} />
-              Experience MedNexus
-            </div>
-
-            <h2 className="mt-7 text-3xl sm:text-5xl font-extrabold tracking-[-0.055em] leading-[1.1] text-white">
-              Healthcare operations,
-              <span className="block text-teal-300">
-                brought together.
-              </span>
-            </h2>
-
-            <p className="mt-6 max-w-xl text-sm sm:text-base leading-7 text-slate-400">
-              Experience a smarter approach to hospital administration
-              with connected workflows, organized information and
-              operational visibility.
-            </p>
-
-            <div className="mt-9 flex flex-wrap gap-3">
-
-              <Link
-                to="/dashboard"
-                className="group inline-flex items-center gap-3 rounded-xl bg-teal-500 px-6 py-4 text-xs font-bold text-white transition-all hover:bg-teal-400 hover:-translate-y-1"
-              >
-                Access Dashboard
-                <ArrowRight size={15} className="transition-transform group-hover:translate-x-1" />
-              </Link>
-
-              <button
-                onClick={() => scrollTo('contact')}
-                className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-6 py-4 text-xs font-bold text-white backdrop-blur-md transition-all hover:bg-white/10"
-              >
-                Get in Touch
-                <ArrowUpRight size={15} />
-              </button>
-
-            </div>
-
-          </motion.div>
-
-        </div>
-
-      </section>
-
-
-      {/* =====================================================
-          FOOTER
-      ===================================================== */}
-
-      <footer className="relative overflow-hidden bg-[#07111B] text-slate-400">
-
-        <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-teal-500/40 to-transparent" />
-
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-16 pb-8">
-
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-12 pb-12 border-b border-white/[0.08]">
-
-            <div className="md:col-span-5">
-
-              <Link to="/" className="inline-flex items-center gap-3">
-
-                <img
-                  src={mednexusLogo}
-                  alt="MedNexus"
-                  className="w-11 h-11 rounded-xl object-cover"
-                />
-
-                <span className="text-xl font-extrabold tracking-tight text-white">
-                  MedNexus
-                </span>
-
-              </Link>
-
-              <p className="mt-5 max-w-sm text-sm leading-7 text-slate-400">
-                Intelligent hospital operations.
-                One connected platform.
-              </p>
-
-              <div className="mt-6 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-2 text-[10px] text-slate-400">
-                <span className="w-1.5 h-1.5 rounded-full bg-teal-400" />
-                Healthcare management platform
-              </div>
-
-            </div>
-
-
-            <div className="md:col-span-3">
-
-              <h4 className="text-xs font-bold uppercase tracking-[0.16em] text-white">
-                Navigation
-              </h4>
-
-              <ul className="mt-6 space-y-4 text-xs">
-
-                {[
-                  { label: 'Home', id: 'home' },
-                  { label: 'About', id: 'about' },
-                  { label: 'Solutions', id: 'solutions' },
-                  { label: 'Modules', id: 'modules' },
-                  { label: 'Features', id: 'features' },
-                  { label: 'Contact', id: 'contact' },
-                ].map((item) => (
-
-                  <li key={item.id}>
-
-                    <a
-                      href={`#${item.id}`}
-                      onClick={(e) => {
-                        e.preventDefault();
-                        scrollTo(item.id);
-                      }}
-                      className="inline-flex items-center gap-2 transition-colors hover:text-teal-300"
-                    >
-                      {item.label}
-                    </a>
-
-                  </li>
-
-                ))}
-
-              </ul>
-
-            </div>
-
-
-            <div className="md:col-span-4">
-
-              <h4 className="text-xs font-bold uppercase tracking-[0.16em] text-white">
-                Platform Modules
-              </h4>
-
-              <ul className="mt-6 grid grid-cols-2 gap-x-5 gap-y-4 text-xs">
-
-                {[
-                  { label: 'Patients', path: '/patients' },
-                  { label: 'Appointments', path: '/appointments' },
-                  { label: 'Doctors', path: '/doctors' },
-                  { label: 'Bed Management', path: '/bed-management' },
-                  { label: 'Pharmacy', path: '/pharmacy' },
-                  { label: 'Laboratory', path: '/laboratory' },
-                  { label: 'Billing', path: '/billing' },
-                  { label: 'Analytics', path: '/analytics' },
-                ].map((item) => (
-
-                  <li key={item.path}>
-
-                    <Link
-                      to={item.path}
-                      className="inline-flex items-center gap-1 transition-colors hover:text-teal-300"
-                    >
-                      {item.label}
-                      <ChevronRight size={11} className="opacity-0 -translate-x-1 transition-all group-hover:opacity-100" />
-                    </Link>
-
-                  </li>
-
-                ))}
-
-              </ul>
-
-            </div>
-
-          </div>
-
-
-          <div className="pt-7 flex flex-col sm:flex-row items-center justify-between gap-5">
-
-            <p className="text-[10px] text-slate-500">
-              © {new Date().getFullYear()} MedNexus Healthcare Technologies. All rights reserved.
-            </p>
-
-            <div className="flex items-center gap-6 text-[10px]">
-
-              <button
-                type="button"
-                onClick={() => setLegalModal('privacy')}
-                className="transition-colors hover:text-white"
-              >
-                Privacy Policy
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setLegalModal('terms')}
-                className="transition-colors hover:text-white"
-              >
-                Terms of Service
-              </button>
-
-            </div>
-
-          </div>
-
-        </div>
-
-      </footer>
-
-
-      {/* =====================================================
-          LEGAL MODAL
-      ===================================================== */}
-
-      <Modal
-        isOpen={Boolean(legalModal)}
-        onClose={() => setLegalModal(null)}
-        title={
-          legalModal === 'privacy'
-            ? 'Privacy Policy — MedNexus Demo'
-            : 'Terms of Service — MedNexus Demo'
-        }
-        size="md"
-        footer={
-          <button
-            type="button"
-            onClick={() => setLegalModal(null)}
-            className="rounded-lg bg-slate-950 px-5 py-2.5 text-xs font-semibold text-white hover:bg-teal-800 transition-colors"
-          >
-            Close
-          </button>
-        }
-      >
-
-        <div className="space-y-4 text-xs leading-7 text-slate-500">
-
-          {legalModal === 'privacy' ? (
-            <>
-              <p>
-                MedNexus is a frontend healthcare SaaS demonstration platform.
-                All patient, doctor, clinical, laboratory and billing records
-                displayed in this application are fictional mock datasets
-                created solely for demonstration.
-              </p>
-
-              <p>
-                No data is transmitted to external servers, databases or
-                third-party APIs, and no persistent browser storage is used.
-                Changes made during your session reside solely in local memory.
-              </p>
-            </>
-          ) : (
-            <>
-              <p>
-                This MedNexus web application demonstrates enterprise
-                hospital operations workflows including outpatient and
-                inpatient coordination, ward bed allocation, pharmacy
-                inventory, laboratory reporting and billing.
-              </p>
-
-              <p>
-                It is intended exclusively for UI/UX evaluation and
-                software architecture demonstration, and must not be
-                used to store or process real protected health information.
-              </p>
-            </>
-          )}
-
-        </div>
-
-      </Modal>
+      <LandingFooter />
 
     </>
   );

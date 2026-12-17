@@ -76,13 +76,13 @@ const itemVariants = {
 function SectionHeading({ eyebrow, title, description, icon: Icon }) {
   return (
     <div className="flex items-start gap-3 pb-5 border-b border-slate-100">
-      <div className="w-10 h-10 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center shrink-0">
-        <Icon size={18} className="text-blue-600" />
+      <div className="w-10 h-10 rounded-xl bg-teal-50 border border-teal-100 flex items-center justify-center shrink-0">
+        <Icon size={18} className="text-[#147F80]" />
       </div>
 
       <div className="min-w-0">
         {eyebrow && (
-          <p className="text-[10px] uppercase tracking-[0.16em] font-bold text-blue-600 mb-1">
+          <p className="text-[10px] uppercase tracking-[0.16em] font-bold text-[#147F80] mb-1">
             {eyebrow}
           </p>
         )}
@@ -111,13 +111,13 @@ function FormField({
   hint,
 }) {
   const inputClass =
-    'w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-[13px] font-medium text-slate-800 placeholder:text-slate-400 outline-none transition-all duration-200 hover:border-slate-300 focus:border-blue-500 focus:ring-[3px] focus:ring-blue-500/10';
+    'w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-[13px] font-medium text-slate-800 placeholder:text-slate-400 outline-none transition-all duration-200 hover:border-slate-300 focus:border-[#147F80] focus:ring-[3px] focus:ring-[#147F80]/10';
 
   return (
     <div className="space-y-1.5">
       <label className="block text-[11px] font-bold tracking-wide text-slate-600">
         {label}
-        {required && <span className="text-blue-600 ml-1">*</span>}
+        {required && <span className="text-[#147F80] ml-1">*</span>}
       </label>
 
       <div className="relative">
@@ -162,7 +162,7 @@ function SaveButton({ children }) {
       type="submit"
       whileHover={{ y: -2 }}
       whileTap={{ scale: 0.97 }}
-      className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-xs font-bold text-white shadow-lg shadow-blue-600/15 transition-colors hover:bg-blue-700"
+      className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#147F80] px-5 py-2.5 text-xs font-bold text-white shadow-lg shadow-[#147F80]/15 transition-colors hover:bg-[#0F6B6C]"
     >
       <Save size={14} />
       {children}
@@ -177,8 +177,8 @@ function Toggle({ enabled, onClick }) {
       role="switch"
       aria-checked={enabled}
       onClick={onClick}
-      className={`relative h-[25px] w-[46px] shrink-0 rounded-full p-[3px] transition-colors duration-300 focus:outline-none focus:ring-4 focus:ring-blue-500/10 ${
-        enabled ? 'bg-blue-600' : 'bg-slate-200'
+      className={`relative h-[25px] w-[46px] shrink-0 rounded-full p-[3px] transition-colors duration-300 focus:outline-none focus:ring-4 focus:ring-[#147F80]/10 ${
+        enabled ? 'bg-[#147F80]' : 'bg-slate-200'
       }`}
     >
       <motion.span
@@ -219,12 +219,19 @@ export default function SettingsPage() {
   const [profileForm, setProfileForm] = useState({
     hospitalName: settings.hospitalName,
     subtitle: settings.subtitle,
+    tagline: settings.tagline || '',
     address: settings.address,
     phone: settings.phone,
     emergencyPhone: settings.emergencyPhone,
     email: settings.email,
     registrationNumber: settings.registrationNumber,
     gstin: settings.gstin,
+    invoicePrefix: settings.branding?.invoicePrefix || 'INV',
+    opPrefix: settings.branding?.opPrefix || 'OP-2026',
+    weekdayHours: settings.workingHours?.weekdayHours || '08:00 AM – 08:00 PM',
+    saturdayHours: settings.workingHours?.saturdayHours || '08:30 AM – 05:00 PM',
+    labHours: settings.workingHours?.labHours || '07:00 AM – 09:00 PM',
+    pharmacyHours: settings.workingHours?.pharmacyHours || '24x7 Central Pharmacy',
   });
 
   const [consultForm, setConsultForm] = useState({
@@ -244,7 +251,30 @@ export default function SettingsPage() {
 
   const handleSaveProfile = (e) => {
     e.preventDefault();
-    updateSettings(profileForm);
+    const {
+      invoicePrefix,
+      opPrefix,
+      weekdayHours,
+      saturdayHours,
+      labHours,
+      pharmacyHours,
+      ...coreFields
+    } = profileForm;
+    updateSettings({
+      ...coreFields,
+      branding: {
+        ...(settings.branding || {}),
+        invoicePrefix,
+        opPrefix,
+      },
+      workingHours: {
+        ...(settings.workingHours || {}),
+        weekdayHours,
+        saturdayHours,
+        labHours,
+        pharmacyHours,
+      },
+    });
   };
 
   const handleSaveConsult = (e) => {
@@ -422,51 +452,17 @@ export default function SettingsPage() {
         subtitle="Manage your hospital identity, operational preferences and platform configuration."
       />
 
-      {/* TOP OVERVIEW */}
-
-      <div className="relative overflow-hidden rounded-2xl border border-blue-100 bg-gradient-to-r from-blue-50 via-white to-slate-50 p-5 sm:p-6">
-        <div className="absolute -right-10 -top-20 h-56 w-56 rounded-full bg-blue-100/50 blur-3xl pointer-events-none" />
-
-        <div className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-5">
-          <div className="flex items-center gap-4">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-600 text-white shadow-lg shadow-blue-600/20">
-              <Settings2 size={22} />
-            </div>
-
-            <div>
-              <div className="flex items-center gap-2 mb-1">
-                <p className="text-[10px] font-bold tracking-[0.16em] uppercase text-blue-600">
-                  SYSTEM CONFIGURATION
-                </p>
-
-                <span className="h-1 w-1 rounded-full bg-blue-400" />
-
-                <span className="text-[10px] font-semibold text-slate-400">
-                  ADMINISTRATION
-                </span>
-              </div>
-
-              <h2 className="text-lg font-bold tracking-tight text-slate-900">
-                Configure your workspace
-              </h2>
-
-              <p className="text-xs text-slate-500 mt-1">
-                One centralized place for your hospital operations.
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2 self-start sm:self-auto rounded-xl border border-white bg-white/80 px-3.5 py-2.5 shadow-sm">
-            <span className="relative flex h-2 w-2">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-50" />
-              <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
-            </span>
-
-            <span className="text-[11px] font-semibold text-slate-600">
-              Configuration available
-            </span>
-          </div>
+      {/* CLEAN WORKSPACE SUBHEADER LINE */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E5EDF1] pb-4">
+        <div className="flex items-center gap-2.5 text-xs text-[#64748B]">
+          <Settings2 size={15} className="text-[#147F80]" />
+          <span className="font-semibold text-[#172B3A]">{settings.hospitalName}</span>
+          <span>·</span>
+          <span>Reg: {settings.registrationNumber}</span>
         </div>
+        <span className="text-[11px] font-medium text-[#16A37A]">
+          All operational configuration syncs live across modules
+        </span>
       </div>
 
       {/* SETTINGS LAYOUT */}
@@ -507,14 +503,14 @@ export default function SettingsPage() {
                           onClick={() => setActiveTab(tab.id)}
                           className={`relative w-full flex items-center gap-3 rounded-xl px-3 py-3 text-left transition-all duration-200 ${
                             active
-                              ? 'bg-blue-50 text-blue-700'
+                              ? 'bg-teal-50 text-[#147F80]'
                               : 'text-slate-500 hover:bg-slate-50 hover:text-slate-900'
                           }`}
                         >
                           {active && (
                             <motion.div
                               layoutId="settings-active-indicator"
-                              className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full bg-blue-600"
+                              className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full bg-[#147F80]"
                               transition={{
                                 type: 'spring',
                                 stiffness: 400,
@@ -526,7 +522,7 @@ export default function SettingsPage() {
                           <div
                             className={`flex h-9 w-9 items-center justify-center rounded-lg shrink-0 transition-colors ${
                               active
-                                ? 'bg-white text-blue-600 shadow-sm'
+                                ? 'bg-white text-[#147F80] shadow-sm'
                                 : 'bg-slate-50 text-slate-400'
                             }`}
                           >
@@ -537,7 +533,7 @@ export default function SettingsPage() {
                             <p
                               className={`text-xs font-bold ${
                                 active
-                                  ? 'text-blue-700'
+                                  ? 'text-[#147F80]'
                                   : 'text-slate-700'
                               }`}
                             >
@@ -556,7 +552,7 @@ export default function SettingsPage() {
                             >
                               <ChevronRight
                                 size={15}
-                                className="text-blue-500"
+                                className="text-[#147F80]"
                               />
                             </motion.div>
                           )}
@@ -572,7 +568,7 @@ export default function SettingsPage() {
 
             <div className="mt-5 rounded-xl bg-slate-50 border border-slate-100 p-3.5">
               <div className="flex items-center gap-2 mb-2">
-                <ShieldCheck size={15} className="text-blue-600" />
+                <ShieldCheck size={15} className="text-[#147F80]" />
 
                 <span className="text-[11px] font-bold text-slate-700">
                   Administrative controls
@@ -596,7 +592,7 @@ export default function SettingsPage() {
             <div className="flex items-center justify-between gap-4 border-b border-slate-100 px-5 sm:px-7 py-5">
               <div>
                 <div className="flex items-center gap-2 mb-1">
-                  <span className="text-[9px] font-bold uppercase tracking-[0.15em] text-blue-600">
+                  <span className="text-[9px] font-bold uppercase tracking-[0.15em] text-[#147F80]">
                     SETTINGS
                   </span>
 
@@ -657,7 +653,7 @@ export default function SettingsPage() {
                       className="space-y-4"
                     >
                       <div className="flex items-center gap-2">
-                        <Building2 size={15} className="text-blue-600" />
+                        <Building2 size={15} className="text-[#147F80]" />
 
                         <h3 className="text-xs font-bold text-slate-800">
                           Organization details
@@ -717,7 +713,7 @@ export default function SettingsPage() {
                       className="space-y-4 pt-5 border-t border-slate-100"
                     >
                       <div className="flex items-center gap-2">
-                        <Phone size={15} className="text-blue-600" />
+                        <Phone size={15} className="text-[#147F80]" />
 
                         <h3 className="text-xs font-bold text-slate-800">
                           Contact information
@@ -770,6 +766,63 @@ export default function SettingsPage() {
                             icon={MapPin}
                           />
                         </div>
+                      </div>
+                    </motion.div>
+
+                    {/* BRANDING & WORKING HOURS */}
+
+                    <motion.div
+                      variants={itemVariants}
+                      className="space-y-4 pt-5 border-t border-slate-100"
+                    >
+                      <div className="flex items-center gap-2">
+                        <Clock3 size={15} className="text-[#147F80]" />
+
+                        <h3 className="text-xs font-bold text-slate-800">
+                          Working hours &amp; document branding
+                        </h3>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <FormField
+                          label="Brand Tagline"
+                          value={profileForm.tagline}
+                          onChange={(e) => updateProfile('tagline', e.target.value)}
+                          placeholder="Hospital platform tagline"
+                        />
+                        <FormField
+                          label="Weekday OPD Hours"
+                          value={profileForm.weekdayHours}
+                          onChange={(e) => updateProfile('weekdayHours', e.target.value)}
+                          placeholder="08:00 AM – 08:00 PM"
+                          icon={Clock3}
+                        />
+                        <FormField
+                          label="Saturday Hours"
+                          value={profileForm.saturdayHours}
+                          onChange={(e) => updateProfile('saturdayHours', e.target.value)}
+                          placeholder="08:30 AM – 05:00 PM"
+                        />
+                        <FormField
+                          label="Laboratory Hours"
+                          value={profileForm.labHours}
+                          onChange={(e) => updateProfile('labHours', e.target.value)}
+                          placeholder="07:00 AM – 09:00 PM"
+                        />
+                        <FormField
+                          label="Invoice Number Prefix"
+                          value={profileForm.invoicePrefix}
+                          onChange={(e) => updateProfile('invoicePrefix', e.target.value)}
+                          placeholder="INV"
+                          icon={Hash}
+                        />
+                        <FormField
+                          label="OP Slip Prefix"
+                          value={profileForm.opPrefix}
+                          onChange={(e) => updateProfile('opPrefix', e.target.value)}
+                          placeholder="OP-2026"
+                          icon={Hash}
+                        />
                       </div>
                     </motion.div>
 
@@ -840,7 +893,7 @@ export default function SettingsPage() {
                           <div className="flex items-center justify-between">
                             <item.icon
                               size={17}
-                              className="text-blue-600"
+                              className="text-[#147F80]"
                             />
 
                             <ArrowUpRight
@@ -881,7 +934,7 @@ export default function SettingsPage() {
                         whileHover={{ y: -2 }}
                         whileTap={{ scale: 0.97 }}
                         onClick={() => setDeptModalOpen(true)}
-                        className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-xs font-bold text-white shadow-lg shadow-blue-600/15 hover:bg-blue-700 transition-colors"
+                        className="inline-flex items-center gap-2 rounded-xl bg-[#147F80] px-4 py-2.5 text-xs font-bold text-white shadow-lg shadow-[#147F80]/15 hover:bg-[#0F6B6C] transition-colors"
                       >
                         <Plus size={15} />
                         Add Department
@@ -905,10 +958,10 @@ export default function SettingsPage() {
                               duration: 0.3,
                               delay: index * 0.04,
                             }}
-                            className="group flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-xl border border-slate-200 p-4 transition-all duration-200 hover:border-blue-200 hover:shadow-md hover:shadow-slate-200/40"
+                            className="group flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-xl border border-slate-200 p-4 transition-all duration-200 hover:border-teal-200 hover:shadow-md hover:shadow-slate-200/40"
                           >
                             <div className="flex items-center gap-3">
-                              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-50 border border-blue-100 text-blue-600 transition-colors group-hover:bg-blue-600 group-hover:text-white">
+                              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-teal-50 border border-teal-100 text-[#147F80] transition-colors group-hover:bg-[#147F80] group-hover:text-white">
                                 <Stethoscope size={19} />
                               </div>
 
@@ -1019,7 +1072,7 @@ export default function SettingsPage() {
                       <div className="flex items-center gap-2">
                         <CalendarDays
                           size={15}
-                          className="text-blue-600"
+                          className="text-[#147F80]"
                         />
 
                         <h3 className="text-xs font-bold text-slate-800">
@@ -1067,7 +1120,7 @@ export default function SettingsPage() {
                       className="space-y-4"
                     >
                       <div className="flex items-center gap-2">
-                        <Clock3 size={15} className="text-blue-600" />
+                        <Clock3 size={15} className="text-[#147F80]" />
 
                         <h3 className="text-xs font-bold text-slate-800">
                           Consultation hours
@@ -1101,13 +1154,13 @@ export default function SettingsPage() {
                           />
                         </div>
 
-                        <div className="flex items-start gap-2 mt-4 rounded-lg bg-blue-50 border border-blue-100 p-3">
+                        <div className="flex items-start gap-2 mt-4 rounded-lg bg-teal-50 border border-teal-100 p-3">
                           <Info
                             size={14}
-                            className="text-blue-600 shrink-0 mt-0.5"
+                            className="text-[#147F80] shrink-0 mt-0.5"
                           />
 
-                          <p className="text-[10px] leading-relaxed text-blue-700">
+                          <p className="text-[10px] leading-relaxed text-[#147F80]">
                             These timings define the default outpatient consultation window. Individual doctor schedules may require separate configuration.
                           </p>
                         </div>
@@ -1121,7 +1174,7 @@ export default function SettingsPage() {
                       className="space-y-4"
                     >
                       <div className="flex items-center gap-2">
-                        <Receipt size={15} className="text-blue-600" />
+                        <Receipt size={15} className="text-[#147F80]" />
 
                         <h3 className="text-xs font-bold text-slate-800">
                           Billing configuration
@@ -1184,10 +1237,10 @@ export default function SettingsPage() {
 
                     <motion.div
                       variants={itemVariants}
-                      className="flex items-center justify-between gap-4 rounded-xl border border-blue-100 bg-blue-50/60 p-4"
+                      className="flex items-center justify-between gap-4 rounded-xl border border-teal-100 bg-teal-50/60 p-4"
                     >
                       <div className="flex items-center gap-3">
-                        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white text-blue-600 border border-blue-100">
+                        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white text-[#147F80] border border-teal-100">
                           <Bell size={18} />
                         </div>
 
@@ -1203,7 +1256,7 @@ export default function SettingsPage() {
                       </div>
 
                       <div className="text-right">
-                        <p className="text-xl font-bold text-blue-700">
+                        <p className="text-xl font-bold text-[#147F80]">
                           {
                             notificationItems.filter(
                               (item) =>
@@ -1243,13 +1296,13 @@ export default function SettingsPage() {
                               duration: 0.3,
                               delay: index * 0.05,
                             }}
-                            className="group flex items-center justify-between gap-4 rounded-xl border border-slate-200 p-4 transition-all duration-200 hover:border-blue-200 hover:shadow-sm"
+                            className="group flex items-center justify-between gap-4 rounded-xl border border-slate-200 p-4 transition-all duration-200 hover:border-teal-200 hover:shadow-sm"
                           >
                             <div className="flex items-start gap-3 min-w-0">
                               <div
                                 className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition-colors ${
                                   enabled
-                                    ? 'bg-blue-50 text-blue-600'
+                                    ? 'bg-teal-50 text-[#147F80]'
                                     : 'bg-slate-50 text-slate-400'
                                 }`}
                               >
@@ -1319,7 +1372,7 @@ export default function SettingsPage() {
                       <div className="flex items-center gap-2">
                         <LayoutGrid
                           size={15}
-                          className="text-blue-600"
+                          className="text-[#147F80]"
                         />
 
                         <h3 className="text-xs font-bold text-slate-800">
@@ -1329,7 +1382,7 @@ export default function SettingsPage() {
 
                       <div className="flex items-center justify-between gap-4 rounded-xl border border-slate-200 p-4">
                         <div className="flex items-start gap-3">
-                          <div className="h-10 w-10 flex items-center justify-center rounded-xl bg-blue-50 text-blue-600">
+                          <div className="h-10 w-10 flex items-center justify-center rounded-xl bg-teal-50 text-[#147F80]">
                             <SlidersHorizontal size={18} />
                           </div>
 
@@ -1373,7 +1426,7 @@ export default function SettingsPage() {
                       <div className="flex items-center gap-2">
                         <CalendarDays
                           size={15}
-                          className="text-blue-600"
+                          className="text-[#147F80]"
                         />
 
                         <h3 className="text-xs font-bold text-slate-800">
@@ -1424,7 +1477,7 @@ export default function SettingsPage() {
                                 }
                                 className={`relative flex flex-col items-start rounded-xl border p-3.5 text-left transition-all duration-200 ${
                                   selected
-                                    ? 'border-blue-500 bg-blue-50/70 ring-2 ring-blue-500/10'
+                                    ? 'border-[#147F80] bg-teal-50/70 ring-2 ring-[#147F80]/10'
                                     : 'border-slate-200 bg-white hover:border-slate-300'
                                 }`}
                               >
@@ -1433,7 +1486,7 @@ export default function SettingsPage() {
                                     size={16}
                                     className={
                                       selected
-                                        ? 'text-blue-600'
+                                        ? 'text-[#147F80]'
                                         : 'text-slate-400'
                                     }
                                   />
@@ -1441,7 +1494,7 @@ export default function SettingsPage() {
                                   {selected && (
                                     <Check
                                       size={15}
-                                      className="text-blue-600"
+                                      className="text-[#147F80]"
                                     />
                                   )}
                                 </div>
@@ -1449,7 +1502,7 @@ export default function SettingsPage() {
                                 <p
                                   className={`text-xs font-bold mt-4 ${
                                     selected
-                                      ? 'text-blue-700'
+                                      ? 'text-[#147F80]'
                                       : 'text-slate-700'
                                   }`}
                                 >
@@ -1474,7 +1527,7 @@ export default function SettingsPage() {
                     >
                       <Info
                         size={15}
-                        className="text-blue-600 shrink-0 mt-0.5"
+                        className="text-[#147F80] shrink-0 mt-0.5"
                       />
 
                       <p className="text-[10px] leading-relaxed text-slate-500">
@@ -1514,7 +1567,7 @@ export default function SettingsPage() {
               form="add-dept-form"
               whileHover={{ y: -1 }}
               whileTap={{ scale: 0.97 }}
-              className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-xs font-bold text-white shadow-md shadow-blue-600/15 transition-colors hover:bg-blue-700"
+              className="inline-flex items-center gap-2 rounded-xl bg-[#147F80] px-4 py-2.5 text-xs font-bold text-white shadow-md shadow-[#147F80]/15 transition-colors hover:bg-[#0F6B6C]"
             >
               <Plus size={14} />
               Create Department
@@ -1527,16 +1580,16 @@ export default function SettingsPage() {
           onSubmit={handleAddDept}
           className="space-y-4"
         >
-          <div className="rounded-xl bg-blue-50 border border-blue-100 p-3.5 mb-5">
+          <div className="rounded-xl bg-teal-50 border border-teal-100 p-3.5 mb-5">
             <div className="flex items-center gap-2">
-              <Stethoscope size={16} className="text-blue-600" />
+              <Stethoscope size={16} className="text-[#147F80]" />
 
-              <p className="text-xs font-bold text-blue-800">
+              <p className="text-xs font-bold text-[#172B3A]">
                 Department information
               </p>
             </div>
 
-            <p className="text-[10px] text-blue-600 mt-1 leading-relaxed">
+            <p className="text-[10px] text-[#147F80] mt-1 leading-relaxed">
               Add a new clinical specialty and assign its department head and physical location.
             </p>
           </div>

@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import dayjs from 'dayjs';
 import { motion, AnimatePresence } from 'framer-motion';
 
@@ -46,55 +46,71 @@ const WARDS = [
   'Emergency Ward',
 ];
 
-const WARD_IMAGES = {
-  'General Ward':
-    'https://images.unsplash.com/photo-1586773860418-d37222d8fce3?auto=format&fit=crop&w=600&q=85',
-
-  ICU:
-    'https://images.unsplash.com/photo-1519494026892-80bbd2d6fd0d?auto=format&fit=crop&w=600&q=85',
-
-  'Private Ward':
-    'https://images.unsplash.com/photo-1516549655169-df83a0774514?auto=format&fit=crop&w=600&q=85',
-
-  'Semi-Private Ward':
-    'https://images.unsplash.com/photo-1579684385127-1ef15d508118?auto=format&fit=crop&w=600&q=85',
-
-  'Emergency Ward':
-    'https://images.unsplash.com/photo-1584982751601-97dcc096659c?auto=format&fit=crop&w=600&q=85',
+const WARD_META = {
+  'General Ward': {
+    code: 'WING-A',
+    floor: 'Level 2 · East Wing',
+    nurseStation: 'Station 2A',
+    focus: 'Multi-specialty inpatient recovery',
+  },
+  ICU: {
+    code: 'ICU-01',
+    floor: 'Level 3 · Critical Care Block',
+    nurseStation: 'Central Telemetry Desk',
+    focus: '24x7 ventilated & cardiac monitoring',
+  },
+  'Private Ward': {
+    code: 'PRV-B',
+    floor: 'Level 4 · Suite Wing',
+    nurseStation: 'Station 4B',
+    focus: 'Single-occupancy clinical suites',
+  },
+  'Semi-Private Ward': {
+    code: 'SPW-C',
+    floor: 'Level 2 · West Wing',
+    nurseStation: 'Station 2C',
+    focus: 'Dual-bay step-down care rooms',
+  },
+  'Emergency Ward': {
+    code: 'ER-STAT',
+    floor: 'Ground Level · Trauma Bay',
+    nurseStation: 'Triage Command',
+    focus: 'Rapid stabilization & acute observation',
+  },
 };
 
 
 const BED_STATUS = {
   Available: {
-    dot: 'bg-emerald-500',
-    background: 'bg-emerald-50/70',
-    border: 'border-emerald-200',
-    text: 'text-emerald-700',
-    hover: 'hover:border-emerald-400',
+    dot: 'bg-[#16A37A]',
+    background: 'bg-[#ECFDF5]/55',
+    border: 'border-[#A7F3D0]',
+    text: 'text-[#16A37A]',
+    hover: 'hover:border-[#16A37A]/60 hover:bg-[#ECFDF5]/85',
   },
 
   Occupied: {
-    dot: 'bg-rose-500',
-    background: 'bg-rose-50/70',
-    border: 'border-rose-200',
-    text: 'text-rose-700',
-    hover: 'hover:border-rose-400',
+    dot: 'bg-[#DC5555]',
+    background: 'bg-[#FEF2F2]/60',
+    border: 'border-[#FECACA]',
+    text: 'text-[#DC5555]',
+    hover: 'hover:border-[#DC5555]/60 hover:bg-[#FEF2F2]/90',
   },
 
   Reserved: {
-    dot: 'bg-amber-500',
-    background: 'bg-amber-50/70',
-    border: 'border-amber-200',
-    text: 'text-amber-700',
-    hover: 'hover:border-amber-400',
+    dot: 'bg-[#E5A23C]',
+    background: 'bg-[#FFFBEB]/65',
+    border: 'border-[#FDE68A]',
+    text: 'text-[#D99A35]',
+    hover: 'hover:border-[#E5A23C]/70 hover:bg-[#FFFBEB]/95',
   },
 
   Maintenance: {
-    dot: 'bg-slate-500',
-    background: 'bg-slate-100',
-    border: 'border-slate-300',
-    text: 'text-slate-600',
-    hover: 'hover:border-slate-400',
+    dot: 'bg-[#64748B]',
+    background: 'bg-[#F1F6F9]',
+    border: 'border-[#CBD5E1]',
+    text: 'text-[#64748B]',
+    hover: 'hover:border-[#94A3B8]',
   },
 };
 
@@ -162,6 +178,12 @@ const panelVariants = {
 export default function BedManagementPage() {
 
   const navigate = useNavigate();
+  const location = useLocation();
+  const ipBase = location.pathname.startsWith('/receptionist')
+    ? '/receptionist/ip'
+    : location.pathname.startsWith('/admin')
+      ? '/admin/ip-management'
+      : '/ip-management';
 
   const {
     beds,
@@ -176,6 +198,7 @@ export default function BedManagementPage() {
 
   const [wardFilter, setWardFilter] = useState('All');
   const [statusFilter, setStatusFilter] = useState('All');
+  const [bedSearch, setBedSearch] = useState('');
   const [selectedBed, setSelectedBed] = useState(null);
 
   const [allocMode, setAllocMode] = useState(false);
@@ -251,11 +274,22 @@ export default function BedManagementPage() {
           (b) => b.ward === ward
         );
 
-        const filteredBeds = allWardBeds.filter(
-          (b) =>
-            statusFilter === 'All' ||
-            b.status === statusFilter
-        );
+        const q = bedSearch.trim().toLowerCase();
+
+        const filteredBeds = allWardBeds.filter((b) => {
+          const matchesStatus =
+            statusFilter === 'All' || b.status === statusFilter;
+          if (!matchesStatus) return false;
+          if (!q) return true;
+          const patient = b.assignedPatientId
+            ? getPatientById(b.assignedPatientId)
+            : null;
+          return (
+            String(b.bedNumber || '').toLowerCase().includes(q) ||
+            String(b.roomNumber || '').toLowerCase().includes(q) ||
+            String(patient?.fullName || '').toLowerCase().includes(q)
+          );
+        });
 
         const available = allWardBeds.filter(
           (b) => b.status === 'Available'
@@ -282,7 +316,7 @@ export default function BedManagementPage() {
       })
       .filter((g) => g.beds.length > 0);
 
-  }, [beds, wardFilter, statusFilter]);
+  }, [beds, wardFilter, statusFilter, bedSearch, getPatientById]);
 
 
   // ===================================================
@@ -484,94 +518,90 @@ export default function BedManagementPage() {
         variants={panelVariants}
         initial="hidden"
         animate="visible"
-        className="
-          relative overflow-hidden
-          bg-white border border-slate-200
-          rounded-xl p-5 shadow-sm
-        "
+        className="relative overflow-hidden bg-white border border-[#E5EDF1] rounded-[14px] p-5 shadow-[0_1px_2px_rgba(23,43,58,0.03)]"
       >
-
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-
-          <div className="flex items-center gap-3">
-
-            <div className="
-              w-11 h-11 rounded-xl
-              bg-blue-50 flex items-center justify-center
-            ">
-
-              <Activity
-                size={20}
-                className="text-blue-700"
-              />
-
+          <div className="flex items-start sm:items-center gap-3.5">
+            <div className="w-11 h-11 rounded-[12px] bg-[#F0FDFA] border border-[#CCFBF1] flex items-center justify-center shrink-0">
+              <Activity size={20} className="text-[#147F80]" />
             </div>
 
             <div>
-
-              <h3 className="text-sm font-bold text-slate-900">
+              <h3 className="text-[15px] font-semibold tracking-[-0.01em] text-[#172B3A]">
                 Hospital Occupancy Overview
               </h3>
-
-              <p className="text-xs text-slate-500 mt-1">
-                Current inpatient utilization across all wards.
+              <p className="text-xs text-[#64748B] mt-0.5">
+                Live capacity distribution across {summary.total} beds in {WARDS.length - 1} clinical wards.
               </p>
-
             </div>
-
           </div>
-
 
           <div className="w-full lg:max-w-xl">
-
             <div className="flex items-center justify-between mb-2">
-
-              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                Bed utilization
+              <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#64748B]">
+                Capacity Utilization ({summary.occupied}/{summary.total})
               </span>
-
-              <span className="text-sm font-bold text-blue-700 tabular-nums">
-                {summary.occupancyRate}%
+              <span className="text-sm font-semibold text-[#147F80] tabular-nums">
+                {summary.occupancyRate}% Occupied
               </span>
-
             </div>
 
-            <div className="h-2.5 rounded-full bg-slate-100 overflow-hidden">
-
-              <motion.div
-                initial={{ width: 0 }}
-                animate={{
-                  width: `${summary.occupancyRate}%`,
-                }}
-                transition={{
-                  duration: 1.2,
-                  ease: [0.22, 1, 0.36, 1],
-                }}
-                className="
-                  h-full rounded-full
-                  bg-gradient-to-r
-                  from-blue-700 to-blue-500
-                "
-              />
-
+            <div className="h-3 rounded-full bg-[#F1F6F9] border border-[#E5EDF1] overflow-hidden flex">
+              {summary.occupied > 0 && (
+                <div
+                  className="h-full bg-[#DC5555] transition-all duration-500"
+                  style={{ width: `${(summary.occupied / Math.max(1, summary.total)) * 100}%` }}
+                  title={`${summary.occupied} Occupied`}
+                />
+              )}
+              {summary.reserved > 0 && (
+                <div
+                  className="h-full bg-[#E5A23C] transition-all duration-500"
+                  style={{ width: `${(summary.reserved / Math.max(1, summary.total)) * 100}%` }}
+                  title={`${summary.reserved} Reserved`}
+                />
+              )}
+              {summary.maintenance > 0 && (
+                <div
+                  className="h-full bg-[#94A3B8] transition-all duration-500"
+                  style={{ width: `${(summary.maintenance / Math.max(1, summary.total)) * 100}%` }}
+                  title={`${summary.maintenance} Maintenance`}
+                />
+              )}
+              {summary.available > 0 && (
+                <div
+                  className="h-full bg-[#16A37A] transition-all duration-500"
+                  style={{ width: `${(summary.available / Math.max(1, summary.total)) * 100}%` }}
+                  title={`${summary.available} Available`}
+                />
+              )}
             </div>
 
-            <div className="flex justify-between mt-2">
-
-              <span className="text-[10px] text-slate-400">
-                {summary.occupied} occupied
+            <div className="flex flex-wrap items-center justify-between gap-3 mt-2.5 text-[11px] text-[#64748B]">
+              <div className="flex flex-wrap items-center gap-3.5">
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-[#DC5555]" />
+                  <strong className="font-semibold text-[#172B3A] tabular-nums">{summary.occupied}</strong> Occupied
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-[#E5A23C]" />
+                  <strong className="font-semibold text-[#172B3A] tabular-nums">{summary.reserved}</strong> Reserved
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-[#94A3B8]" />
+                  <strong className="font-semibold text-[#172B3A] tabular-nums">{summary.maintenance}</strong> Maint.
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-[#16A37A]" />
+                  <strong className="font-semibold text-[#172B3A] tabular-nums">{summary.available}</strong> Available
+                </span>
+              </div>
+              <span className="font-medium text-[#172B3A] tabular-nums">
+                {summary.total} Total Capacity
               </span>
-
-              <span className="text-[10px] text-slate-400">
-                {summary.total} total beds
-              </span>
-
             </div>
-
           </div>
-
         </div>
-
       </motion.section>
 
 
@@ -583,104 +613,95 @@ export default function BedManagementPage() {
         variants={panelVariants}
         initial="hidden"
         animate="visible"
-        className="
-          bg-white rounded-xl
-          border border-slate-200
-          shadow-sm p-4
-        "
+        className="bg-white rounded-[14px] border border-[#E5EDF1] shadow-[0_1px_2px_rgba(23,43,58,0.03)] p-4 sm:p-5 space-y-4"
       >
-
         <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
-
           <div>
-
             <div className="flex items-center gap-2 mb-3">
-
-              <LayoutGrid
-                size={15}
-                className="text-blue-700"
-              />
-
-              <h3 className="text-xs font-bold text-slate-800">
+              <LayoutGrid size={15} className="text-[#147F80]" />
+              <h3 className="text-xs font-semibold uppercase tracking-[0.06em] text-[#172B3A]">
                 Ward Directory
               </h3>
-
-              <span className="text-[10px] text-slate-400">
-                {WARDS.length - 1} departments
+              <span className="text-[11px] text-[#64748B]">
+                · {WARDS.length - 1} active units
               </span>
-
             </div>
-
 
             <div className="flex flex-wrap gap-1.5">
+              {WARDS.map((ward) => {
+                const count =
+                  ward === 'All'
+                    ? beds.length
+                    : beds.filter((b) => b.ward === ward).length;
+                const active = wardFilter === ward;
+                return (
+                  <button
+                    key={ward}
+                    type="button"
+                    onClick={() => setWardFilter(ward)}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
+                      active
+                        ? 'bg-[#147F80] text-white border-[#147F80] shadow-sm'
+                        : 'bg-[#F7F9FB] text-[#64748B] border-[#E5EDF1] hover:bg-[#F0FDFA] hover:text-[#147F80] hover:border-[#CCFBF1]'
+                    }`}
+                  >
+                    <span>{ward}</span>
+                    <span
+                      className={`px-1.5 py-0.2 rounded-full text-[10px] font-semibold tabular-nums ${
+                        active ? 'bg-white/20 text-white' : 'bg-white text-[#172B3A] border border-[#E5EDF1]'
+                      }`}
+                    >
+                      {count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
 
-              {WARDS.map((ward) => (
-
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
+            <div className="relative">
+              <Search
+                size={14}
+                className="text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+              />
+              <input
+                type="text"
+                value={bedSearch}
+                onChange={(e) => setBedSearch(e.target.value)}
+                placeholder="Search bed, room or patient..."
+                aria-label="Search beds or patients"
+                className="w-full sm:w-56 h-9 pl-8.5 pr-7 text-xs bg-[#F7F9FB] border border-[#E5EDF1] rounded-lg text-[#172B3A] placeholder:text-[#94A3B8] focus:outline-none focus:bg-white focus:border-[#147F80]"
+              />
+              {bedSearch && (
                 <button
-                  key={ward}
                   type="button"
-                  onClick={() => setWardFilter(ward)}
-                  className={`
-                    relative px-3.5 py-2
-                    rounded-lg text-[11px]
-                    font-semibold transition-all duration-200
-                    ${
-                      wardFilter === ward
-                        ? 'bg-blue-800 text-white shadow-sm'
-                        : 'bg-slate-50 text-slate-600 hover:bg-blue-50 hover:text-blue-800'
-                    }
-                  `}
+                  onClick={() => setBedSearch('')}
+                  aria-label="Clear bed search"
+                  className="p-0.5 text-[#94A3B8] hover:text-[#172B3A] absolute right-2 top-1/2 -translate-y-1/2"
                 >
-
-                  {ward}
-
+                  <X size={13} />
                 </button>
-
-              ))}
-
+              )}
             </div>
 
+            <div className="flex items-center gap-2">
+              <CircleDot size={14} className="text-[#147F80] shrink-0" />
+              <select
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+                aria-label="Filter by bed status"
+                className="h-9 min-w-[165px] px-3 text-xs font-medium text-[#172B3A] bg-[#F7F9FB] border border-[#E5EDF1] rounded-lg outline-none focus:bg-white focus:border-[#147F80] transition-colors"
+              >
+                {FILTER_STATUSES.map((status) => (
+                  <option key={status} value={status}>
+                    {status === 'All' ? 'All Bed Statuses' : status}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
-
-
-          <div className="flex items-center gap-3">
-
-            <CircleDot
-              size={14}
-              className="text-blue-600"
-            />
-
-            <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="
-                min-w-[175px] px-3 py-2
-                text-xs font-semibold
-                text-slate-700 bg-slate-50
-                border border-slate-200
-                rounded-lg outline-none
-                focus:border-blue-400
-                focus:ring-2 focus:ring-blue-100
-                transition-all
-              "
-            >
-
-              {FILTER_STATUSES.map((status) => (
-
-                <option key={status} value={status}>
-                  {status === 'All'
-                    ? 'All Bed Statuses'
-                    : status}
-                </option>
-
-              ))}
-
-            </select>
-
-          </div>
-
         </div>
-
       </motion.section>
 
 
@@ -708,103 +729,53 @@ export default function BedManagementPage() {
               "
             >
 
-              {/* WARD IMAGE HEADER */}
+              {/* ARCHITECTURAL WARD HEADER */}
+              {(() => {
+                const meta = WARD_META[group.ward] || {
+                  code: 'WARD',
+                  floor: 'Hospital Wing',
+                  nurseStation: 'Nursing Station',
+                  focus: 'Inpatient clinical care unit',
+                };
+                return (
+                  <div className="relative overflow-hidden bg-[#0F2433] border-b border-[#1E3A4C] px-5 py-4 sm:px-6">
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute -top-16 -right-12 w-56 h-56 rounded-full bg-[radial-gradient(circle,rgba(20,127,128,0.28),transparent_70%)]"
+                    />
+                    <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                      <div>
+                        <div className="flex flex-wrap items-center gap-2 mb-1.5">
+                          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-white/10 border border-white/15 text-[10px] font-mono font-semibold uppercase tracking-[0.08em] text-[#5EEAD4]">
+                            <Building2 size={12} />
+                            {meta.code}
+                          </span>
+                          <span className="text-[11px] font-medium text-[#94A3B8]">
+                            {meta.floor} · {meta.nurseStation}
+                          </span>
+                        </div>
+                        <h2 className="text-lg sm:text-xl font-semibold tracking-[-0.015em] text-white">
+                          {group.ward}
+                        </h2>
+                        <p className="text-xs text-[#CBD5E1] mt-0.5">
+                          {meta.focus} · {group.available} available · {group.occupied} occupied
+                        </p>
+                      </div>
 
-              <div className="relative h-36 overflow-hidden group">
-
-                <img
-                  src={WARD_IMAGES[group.ward]}
-                  alt={`${group.ward} hospital interior`}
-                  loading="lazy"
-                  className="
-                    absolute inset-0 w-full h-full
-                    object-cover
-                    transition-transform duration-700
-                    group-hover:scale-105
-                  "
-                />
-
-                <div className="
-                  absolute inset-0
-                  bg-gradient-to-r
-                  from-blue-950/90 via-blue-950/65
-                  to-blue-950/20
-                " />
-
-                <div className="
-                  relative z-10 h-full
-                  px-5 py-4
-                  flex items-end justify-between
-                ">
-
-                  <div>
-
-                    <div className="flex items-center gap-2 mb-2">
-
-                      <span className="
-                        w-7 h-7 rounded-lg
-                        bg-white/15 backdrop-blur-md
-                        border border-white/20
-                        flex items-center justify-center
-                      ">
-
-                        <Building2
-                          size={14}
-                          className="text-white"
-                        />
-
-                      </span>
-
-                      <span className="
-                        text-[9px] font-bold
-                        tracking-[0.18em] uppercase
-                        text-blue-100
-                      ">
-                        Clinical Department
-                      </span>
-
+                      <div className="flex items-center gap-4 self-start sm:self-center">
+                        <div className="px-3.5 py-2 rounded-xl bg-white/[0.06] border border-white/10 text-right">
+                          <p className="text-[10px] font-semibold uppercase tracking-[0.06em] text-[#94A3B8]">
+                            Ward Occupancy
+                          </p>
+                          <p className="text-xl font-semibold text-white tabular-nums mt-0.5">
+                            {group.rate}%
+                          </p>
+                        </div>
+                      </div>
                     </div>
-
-                    <h2 className="
-                      text-xl sm:text-2xl
-                      font-bold tracking-tight
-                      text-white
-                    ">
-                      {group.ward}
-                    </h2>
-
-                    <p className="
-                      text-[11px] text-blue-100/90 mt-1
-                    ">
-                      {group.available} beds available · {' '}
-                      {group.occupied} beds occupied
-                    </p>
-
                   </div>
-
-
-                  <div className="
-                    hidden sm:block
-                    text-right text-white
-                  ">
-
-                    <p className="
-                      text-[9px] font-semibold
-                      uppercase tracking-wider
-                      text-blue-100
-                    ">
-                      Occupancy
-                    </p>
-
-                    <p className="text-2xl font-bold tabular-nums">
-                      {group.rate}%
-                    </p>
-
-                  </div>
-
-                </div>
-
-              </div>
+                );
+              })()}
 
 
               {/* WARD CAPACITY */}
@@ -1018,7 +989,7 @@ export default function BedManagementPage() {
                             <ArrowUpRight
                               size={14}
                               className="
-                                shrink-0 text-blue-600
+                                shrink-0 text-[#147F80]
                                 opacity-0
                                 group-hover:opacity-100
                                 transition-opacity
@@ -1060,7 +1031,7 @@ export default function BedManagementPage() {
                             <ArrowUpRight
                               size={13}
                               className="
-                                text-blue-600
+                                text-[#147F80]
                                 opacity-0
                                 group-hover:opacity-100
                                 transition-opacity
@@ -1105,13 +1076,13 @@ export default function BedManagementPage() {
 
             <div className="
               w-12 h-12 rounded-xl
-              bg-blue-50
+              bg-teal-50
               flex items-center justify-center mb-4
             ">
 
               <Search
                 size={21}
-                className="text-blue-600"
+                className="text-[#147F80]"
               />
 
             </div>
@@ -1135,12 +1106,13 @@ export default function BedManagementPage() {
               onClick={() => {
                 setWardFilter('All');
                 setStatusFilter('All');
+                setBedSearch('');
               }}
               className="
                 mt-4 px-4 py-2
-                rounded-lg bg-blue-800
+                rounded-lg bg-[#147F80]
                 text-white text-xs font-semibold
-                hover:bg-blue-700 transition-colors
+                hover:bg-[#0F6B6C] transition-colors
               "
             >
               Reset filters
@@ -1205,9 +1177,9 @@ export default function BedManagementPage() {
 
             <div className="
               relative overflow-hidden
-              rounded-xl border border-blue-100
+              rounded-xl border border-teal-100
               bg-gradient-to-br
-              from-blue-50 to-white
+              from-teal-50 to-white
               p-4
             ">
 
@@ -1221,14 +1193,14 @@ export default function BedManagementPage() {
                   <p className="
                     text-[10px] uppercase
                     tracking-wider
-                    font-semibold text-blue-600
+                    font-semibold text-[#147F80]
                   ">
                     Bed identification
                   </p>
 
                   <h3 className="
                     text-2xl font-bold
-                    text-blue-950
+                    text-[#172B3A]
                     font-mono mt-1
                   ">
                     {selectedBed.bedNumber}
@@ -1363,7 +1335,7 @@ export default function BedManagementPage() {
 
                         setSelectedBed(null);
 
-                        navigate(`/ip-management/${id}`);
+                        navigate(`${ipBase}/${id}`);
 
                       }}
                       className="
@@ -1439,10 +1411,10 @@ export default function BedManagementPage() {
                     flex items-center
                     justify-between
                     p-3.5 rounded-xl
-                    border border-blue-100
-                    bg-blue-50/50
-                    hover:bg-blue-50
-                    hover:border-blue-300
+                    border border-teal-100
+                    bg-teal-50/50
+                    hover:bg-teal-50
+                    hover:border-teal-300
                     transition-all duration-200
                   "
                 >
@@ -1453,7 +1425,7 @@ export default function BedManagementPage() {
 
                     <div className="
                       w-10 h-10 rounded-lg
-                      bg-blue-800
+                      bg-[#147F80]
                       flex items-center
                       justify-center
                     ">
@@ -1596,8 +1568,8 @@ export default function BedManagementPage() {
                         border border-slate-200
                         rounded-lg outline-none
                         focus:bg-white
-                        focus:border-blue-400
-                        focus:ring-2 focus:ring-blue-100
+                        focus:border-[#147F80]
+                        focus:ring-2 focus:ring-[#147F80]/15
                       "
                     >
 
@@ -1655,8 +1627,8 @@ export default function BedManagementPage() {
                         border border-slate-200
                         rounded-lg outline-none
                         focus:bg-white
-                        focus:border-blue-400
-                        focus:ring-2 focus:ring-blue-100
+                        focus:border-[#147F80]
+                        focus:ring-2 focus:ring-[#147F80]/15
                       "
                     >
 
@@ -1704,8 +1676,8 @@ export default function BedManagementPage() {
                         border border-slate-200
                         rounded-lg outline-none resize-none
                         focus:bg-white
-                        focus:border-blue-400
-                        focus:ring-2 focus:ring-blue-100
+                        focus:border-[#147F80]
+                        focus:ring-2 focus:ring-[#147F80]/15
                         transition-all
                       "
                     />
@@ -1748,9 +1720,9 @@ export default function BedManagementPage() {
                         inline-flex items-center
                         justify-center gap-2
                         px-4 py-2.5 rounded-lg
-                        bg-blue-800 text-white
+                        bg-[#147F80] text-white
                         text-xs font-semibold
-                        hover:bg-blue-700
+                        hover:bg-[#0F6B6C]
                         disabled:opacity-40
                         disabled:cursor-not-allowed
                         transition-colors
@@ -1813,8 +1785,8 @@ export default function BedManagementPage() {
                         transition-all duration-200
                         ${
                           selectedBed.status === status
-                            ? 'bg-blue-800 text-white border-blue-800'
-                            : 'bg-white text-slate-600 border-slate-200 hover:bg-blue-50 hover:border-blue-200 hover:text-blue-800'
+                            ? 'bg-[#147F80] text-white border-[#147F80]'
+                            : 'bg-white text-slate-600 border-slate-200 hover:bg-teal-50 hover:border-teal-200 hover:text-[#147F80]'
                         }
                       `}
                     >

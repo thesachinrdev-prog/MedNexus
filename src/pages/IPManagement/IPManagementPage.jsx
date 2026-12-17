@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import dayjs from 'dayjs';
 import {
@@ -14,16 +14,23 @@ import {
 } from 'lucide-react';
 import { useHospital } from '../../context/HospitalContext';
 import PageHeader from '../../components/common/PageHeader';
-import KpiCard from '../../components/common/KpiCard';
 import DataTable from '../../components/tables/DataTable';
 import Badge from '../../components/common/Badge';
 import Avatar from '../../components/common/Avatar';
 import Modal from '../../components/common/Modal';
 import ConfirmDialog from '../../components/common/ConfirmDialog';
+import Button from '../../components/common/Button';
 import { formatDate, formatINR } from '../../utils/formatters';
+import { MetricFilterRibbon } from '../../modules/admin/components/AdminUI';
 
 export default function IPManagementPage() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const ipBase = location.pathname.startsWith('/receptionist')
+    ? '/receptionist/ip'
+    : location.pathname.startsWith('/admin')
+      ? '/admin/ip-management'
+      : '/ip-management';
   const {
     admissions,
     patients,
@@ -196,7 +203,7 @@ export default function IPManagementPage() {
         <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
           <button
             type="button"
-            onClick={() => navigate(`/ip-management/${r.id}`)}
+            onClick={() => navigate(`${ipBase}/${r.id}`)}
             className="p-1.5 rounded-lg text-slate-500 hover:text-teal-700 hover:bg-teal-50"
             title="Admission Details"
           >
@@ -210,7 +217,7 @@ export default function IPManagementPage() {
                   setTransferTarget(r);
                   setTransferBedId(availableBeds[0]?.id || '');
                 }}
-                className="p-1.5 rounded-lg text-slate-500 hover:text-blue-700 hover:bg-blue-50"
+                className="p-1.5 rounded-lg text-slate-500 hover:text-[#147F80] hover:bg-[#F0FDFA]"
                 title="Transfer Bed / Ward"
               >
                 <ArrowLeftRight className="w-4 h-4" />
@@ -236,67 +243,34 @@ export default function IPManagementPage() {
         title="Inpatient (IP) Management"
         subtitle="Track ward admissions, bed allocations, inter-ward transfers, and patient discharges."
         actions={
-          <button
-            type="button"
-            onClick={() => setAdmitOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-teal-600 hover:bg-teal-700 rounded-lg shadow-sm"
-          >
-            <Plus className="w-3.5 h-3.5" />
+          <Button size="sm" icon={Plus} onClick={() => setAdmitOpen(true)}>
             Admit Patient
-          </button>
+          </Button>
         }
       />
 
-      {/* IP KPIs */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <KpiCard
-          title="Active Inpatients"
-          value={kpis.active}
-          change={`${availableBeds.length} beds free`}
-          comparison="currently admitted"
-          trend="up"
-          icon={BedDouble}
-          accentColor="blue"
-        />
-        <KpiCard
-          title="Under Treatment"
-          value={kpis.underTreatment}
-          change="Monitored"
-          comparison="active care plans"
-          trend="up"
-          icon={Activity}
-          accentColor="teal"
-        />
-        <KpiCard
-          title="Ready for Discharge"
-          value={kpis.readyDischarge}
-          change="Action Needed"
-          comparison="awaiting clearance"
-          trend="up"
-          icon={CheckCircle2}
-          accentColor="amber"
-        />
-        <KpiCard
-          title="Discharged History"
-          value={kpis.discharged}
-          change="Completed"
-          comparison="closed admissions"
-          trend="up"
-          icon={LogOut}
-          accentColor="emerald"
-        />
-      </div>
+      {/* Interactive Inpatient Ward Census Strip */}
+      <MetricFilterRibbon
+        activeId={statusFilter}
+        onSelect={(val) => setStatusFilter(val)}
+        items={[
+          { id: 'All', label: 'Active Inpatients', value: kpis.active, meta: `${availableBeds.length} open beds` },
+          { id: 'Under Treatment', label: 'Under Treatment', value: kpis.underTreatment, meta: 'active ward care' },
+          { id: 'Ready for Discharge', label: 'Discharge Clearance', value: kpis.readyDischarge, meta: 'action needed', tone: 'warning' },
+          { id: 'Discharged', label: 'Discharged History', value: kpis.discharged, meta: 'closed stays', tone: 'success' },
+        ]}
+      />
 
       {/* Filters */}
-      <div className="bg-white rounded-xl border border-slate-200/90 p-4 shadow-card flex flex-col lg:flex-row lg:items-center gap-3">
+      <div className="bg-white rounded-xl border border-[#E5EDF1] p-4 shadow-card flex flex-col lg:flex-row lg:items-center gap-3">
         <div className="relative flex-1">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search by admission ID, patient, doctor, bed, or diagnosis..."
-            className="w-full pl-9 pr-3 py-2 text-sm border border-slate-200 rounded-lg bg-slate-50/70 focus:bg-white focus:outline-none focus:border-teal-600"
+            className="w-full pl-9 pr-3 py-2 text-sm border border-[#E5EDF1] rounded-lg bg-[#F8FAFC] focus:bg-white focus:outline-none focus:border-[#147F80] transition-colors"
           />
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
@@ -330,7 +304,7 @@ export default function IPManagementPage() {
         columns={columns}
         data={filteredAdmissions}
         pageSize={8}
-        onRowClick={(r) => navigate(`/ip-management/${r.id}`)}
+        onRowClick={(r) => navigate(`${ipBase}/${r.id}`)}
       />
 
       {/* Admit Patient Modal */}

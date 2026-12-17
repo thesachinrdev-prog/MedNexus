@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import dayjs from 'dayjs';
+import { motion } from 'framer-motion';
 import {
   CalendarPlus,
   Search,
@@ -21,6 +22,7 @@ import Modal from '../../components/common/Modal';
 import ConfirmDialog from '../../components/common/ConfirmDialog';
 import AppointmentFormModal from '../../components/forms/AppointmentFormModal';
 import { formatDate } from '../../utils/formatters';
+import { SPRING_SNAPPY } from '../../utils/motion';
 
 export default function AppointmentsPage() {
   const {
@@ -180,7 +182,7 @@ export default function AppointmentsPage() {
                   setEditingApt(r);
                   setFormOpen(true);
                 }}
-                className="p-1.5 rounded-lg text-slate-500 hover:text-blue-700 hover:bg-blue-50"
+                className="p-1.5 rounded-lg text-slate-500 hover:text-[#147F80] hover:bg-[#F0FDFA]"
                 title="Reschedule"
               >
                 <Edit3 className="w-4 h-4" />
@@ -207,39 +209,46 @@ export default function AppointmentsPage() {
         subtitle="Manage outpatient consultations, slot conflict checks, and daily calendar allocation."
         actions={
           <div className="flex items-center gap-2">
-            <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 text-xs">
-              <button
-                type="button"
-                onClick={() => setViewMode('list')}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md font-medium ${
-                  viewMode === 'list' ? 'bg-navy-900 text-white' : 'text-slate-600'
-                }`}
-              >
-                <List className="w-3.5 h-3.5" />
-                List View
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewMode('calendar')}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md font-medium ${
-                  viewMode === 'calendar' ? 'bg-navy-900 text-white' : 'text-slate-600'
-                }`}
-              >
-                <CalendarIcon className="w-3.5 h-3.5" />
-                Calendar View
-              </button>
+            <div className="inline-flex rounded-lg border border-[#E5EDF1] bg-[#F8FAFC] p-0.5 text-xs">
+              {[
+                { id: 'list', label: 'List View', Icon: List },
+                { id: 'calendar', label: 'Calendar View', Icon: CalendarIcon },
+              ].map(({ id, label, Icon }) => {
+                const active = viewMode === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => setViewMode(id)}
+                    className={`relative inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md font-medium transition-colors ${
+                      active ? 'text-white' : 'text-[#64748B] hover:text-[#142B3B]'
+                    }`}
+                  >
+                    {active && (
+                      <motion.span
+                        layoutId="appointments-view-tab"
+                        transition={SPRING_SNAPPY}
+                        className="absolute inset-0 rounded-md bg-[#142B3B]"
+                      />
+                    )}
+                    <Icon className="relative z-10 w-3.5 h-3.5" />
+                    <span className="relative z-10">{label}</span>
+                  </button>
+                );
+              })}
             </div>
-            <button
+            <motion.button
               type="button"
+              whileTap={{ scale: 0.98 }}
               onClick={() => {
                 setEditingApt(null);
                 setFormOpen(true);
               }}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-teal-600 hover:bg-teal-700 rounded-lg shadow-sm"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-[#147F80] hover:bg-[#0F6B6C] rounded-lg shadow-sm transition-colors"
             >
               <CalendarPlus className="w-3.5 h-3.5" />
               Book Appointment
-            </button>
+            </motion.button>
           </div>
         }
       />

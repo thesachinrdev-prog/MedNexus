@@ -421,8 +421,19 @@ export default function LandingNavbar() {
 
             {/* DESKTOP ACTIONS */}
             <div className="hidden lg:flex items-center gap-3 shrink-0">
-
-              
+              <Link
+                to="/login"
+                className="
+                  inline-flex items-center justify-center
+                  px-4 py-2.5 rounded-xl
+                  text-[12.5px] font-bold text-[#147F80]
+                  border border-[#147F80]/25 bg-[#F0FDFA]/70
+                  hover:bg-[#147F80] hover:text-white hover:border-[#147F80]
+                  transition-all duration-300
+                "
+              >
+                Login
+              </Link>
 
               <Link
                 to="/dashboard"
@@ -594,17 +605,21 @@ export default function LandingNavbar() {
                 mt-5 pt-5 border-t border-slate-100
               ">
                 <Link
-                  to="/dashboard"
+                  to="/login"
                   onClick={() => setMobileOpen(false)}
                   className="
-                    flex items-center justify-center
-                    py-3 rounded-xl
-                    border border-slate-200
-                    text-[12px] font-bold text-slate-800
-                    hover:bg-slate-50 transition-colors
-                  "
+  flex items-center justify-center
+  py-3 px-4 rounded-xl
+  bg-[#0F766E] border border-[#0F766E]
+  text-[12px] font-semibold text-white
+  shadow-sm shadow-[#0F766E]/10
+  hover:bg-[#115E59] hover:border-[#115E59]
+  hover:shadow-md hover:shadow-[#0F766E]/15
+  active:scale-[0.98]
+  transition-all duration-200 ease-out
+"
                 >
-                  Sign in
+                  Login
                 </Link>
 
                 <Link
