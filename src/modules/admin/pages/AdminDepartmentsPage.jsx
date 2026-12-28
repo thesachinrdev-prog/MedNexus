@@ -156,7 +156,7 @@ export default function AdminDepartmentsPage() {
               <Tooltip contentStyle={{ borderRadius: 10, borderColor: '#E5EDF1', fontSize: 12 }} />
               <Legend wrapperStyle={{ fontSize: 12 }} />
               <Bar dataKey="appointments" name="Appointments" fill="#147F80" radius={[4, 4, 0, 0]} barSize={16} />
-              <Bar dataKey="bedsAllocated" name="Allocated Beds" fill="#E5A23C" radius={[4, 4, 0, 0]} barSize={16} />
+              <Bar dataKey="bedsAllocated" name="Allocated Beds" fill="#E5A329" radius={[4, 4, 0, 0]} barSize={16} />
               <Bar dataKey="activeIp" name="Active Inpatients" fill="#172B3A" radius={[4, 4, 0, 0]} barSize={16} />
             </BarChart>
           </ResponsiveContainer>
@@ -168,7 +168,7 @@ export default function AdminDepartmentsPage() {
         {enrichedDepts.map((dept) => (
           <div
             key={dept.id}
-            className="bg-white rounded-[14px] border border-[#E5EDF1] p-5 shadow-card hover:border-[#BFD3DC] transition-all flex flex-col justify-between gap-4"
+            className="bg-white rounded-[12px] border border-[#E5EDF1] p-5 shadow-[0_1px_2px_rgba(23,43,58,0.03)] hover:border-[#BFD3DC] transition-all flex flex-col justify-between gap-4"
           >
             <div className="space-y-3">
               <div className="flex items-start justify-between gap-2">
@@ -341,7 +341,7 @@ export default function AdminDepartmentsPage() {
               placeholder="e.g., Pulmonology"
               className="w-full px-3 py-2 text-sm border border-[#E5EDF1] rounded-lg focus:outline-none focus:border-[#147F80]"
             />
-            {errors.name && <p className="text-xs text-[#DC5555] mt-1">{errors.name.message}</p>}
+            {errors.name && <p className="text-xs text-[#DC5353] mt-1">{errors.name.message}</p>}
           </div>
           <div>
             <label className="block text-xs font-medium text-[#172B3A] mb-1">Department Head</label>

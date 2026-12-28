@@ -45,8 +45,8 @@ export default function PatientBookAppointment() {
       ''
   );
   const [doctorId, setDoctorId] = useState(preDoc?.id || '');
-  const [date, setDate] = useState(dayjs().add(1, 'day').format('YYYY-MM-DD'));
-  const [timeSlot, setTimeSlot] = useState('10:30 AM');
+  const [date, setDate] = useState(location.state?.date || dayjs().add(1, 'day').format('YYYY-MM-DD'));
+  const [timeSlot, setTimeSlot] = useState(location.state?.timeSlot || '10:30 AM');
   const [type, setType] = useState('Consultation');
   const [reason, setReason] = useState('');
   const [error, setError] = useState('');
@@ -83,6 +83,15 @@ export default function PatientBookAppointment() {
     effectiveDoctorId && date && timeSlot
       ? isSlotBooked(effectiveDoctorId, date, timeSlot)
       : false;
+
+  const bookingSteps = [
+    { label: '1. Department', done: Boolean(department) },
+    { label: '2. Doctor', done: Boolean(effectiveDoctorId) },
+    { label: '3. Date', done: Boolean(date) },
+    { label: '4. Time Slot', done: Boolean(timeSlot) && !slotConflict },
+    { label: '5. Visit Type', done: Boolean(type) },
+    { label: '6. Review & Confirm', done: Boolean(reason.trim()) && !slotConflict },
+  ];
 
   const handleBook = (e) => {
     e.preventDefault();
@@ -137,6 +146,31 @@ export default function PatientBookAppointment() {
         title="Book Appointment"
         subtitle="Select your department, attending specialist, and preferred consultation window."
       />
+
+      {!success && (
+        <div
+          aria-label="Booking progress steps"
+          className="bg-white border border-[#E5EDF1] rounded-[12px] px-4 py-3 flex items-center gap-2 overflow-x-auto no-scrollbar"
+        >
+          {bookingSteps.map((st, idx) => (
+            <React.Fragment key={st.label}>
+              <span
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11.5px] font-medium whitespace-nowrap ${
+                  st.done
+                    ? 'bg-[#F0FDFA] text-[#147F80] border border-[#CCFBF1]'
+                    : 'bg-[#F7F9FA] text-[#64748B] border border-[#E5EDF1]'
+                }`}
+              >
+                {st.done && <Check className="w-3 h-3 shrink-0" />}
+                {st.label}
+              </span>
+              {idx < bookingSteps.length - 1 && (
+                <ArrowRight className="w-3 h-3 text-[#CBD5E1] shrink-0" />
+              )}
+            </React.Fragment>
+          ))}
+        </div>
+      )}
 
       {success ? (
         <div className={`${CARD} p-8 sm:p-10 text-center max-w-2xl mx-auto`}>

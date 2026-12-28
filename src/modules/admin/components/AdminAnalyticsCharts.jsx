@@ -226,7 +226,7 @@ export default function AdminAnalyticsCharts({
             Hospital Intelligence & Visual Analytics
           </h2>
           <p className="text-[12.5px] text-[#64748B]">
-            Synchronized real-time metrics across registrations, revenue, wards, OP/IP volume, and clinicians
+            Unified metrics across registrations, revenue, wards, OP/IP volume, and clinicians
           </p>
         </div>
         {onRangeChange && (
@@ -421,7 +421,7 @@ export default function AdminAnalyticsCharts({
           className="lg:col-span-4"
           icon={Bed}
           title="Bed Occupancy Analytics"
-          subtitle="Ward-wise live bed capacity"
+          subtitle="Ward-wise bed capacity"
         >
           <div className="h-[235px] w-full">
             <ResponsiveContainer width="100%" height="100%">

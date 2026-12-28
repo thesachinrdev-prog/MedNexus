@@ -15,13 +15,13 @@ export default function SearchInput({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
-        className="w-full pl-9 pr-8 py-2 text-[13.5px] bg-[#F8FAFC] border border-[#E5EDF1] rounded-lg text-[#142B3B] placeholder:text-[#64748B]/75 focus:outline-none focus:bg-white focus:border-[#147F80] focus:ring-2 focus:ring-[#147F80]/10 transition-all"
+        className="w-full pl-9 pr-8 py-2 text-[13px] bg-[#F7F9FA] border border-[#E5EDF1] rounded-lg text-[#172B3A] placeholder:text-[#64748B]/75 focus:outline-none focus:bg-white focus:border-[#147F80] focus:ring-2 focus:ring-[#147F80]/10 transition-all"
       />
       {value && (
         <button
           type="button"
           onClick={() => onChange('')}
-          className="p-0.5 rounded text-[#64748B] hover:text-[#142B3B] absolute right-2.5 top-1/2 -translate-y-1/2"
+          className="p-0.5 rounded text-[#64748B] hover:text-[#172B3A] absolute right-2.5 top-1/2 -translate-y-1/2"
           aria-label="Clear search"
         >
           <X className="w-3.5 h-3.5" />

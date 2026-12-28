@@ -1,7 +1,8 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
-import { CreditCard, CheckCircle2, Eye, Download, Printer, Receipt } from 'lucide-react';
+import { CreditCard, CheckCircle2, Eye, Download, Printer, Receipt, ShieldCheck } from 'lucide-react';
 import { useHospital } from '../../../context/HospitalContext';
 import { useUser } from '../../../context/UserContext';
 import PageHeader from '../../../components/common/PageHeader';
@@ -15,13 +16,36 @@ import {
   PRIMARY_BUTTON,
   SECONDARY_BUTTON,
   PatientReveal,
+  PatientFilterBar,
   EmptyMessage,
 } from '../patientUi';
 
 export default function PatientBilling() {
   const { activePatientId } = useUser();
-  const { patients, settings, invoices, recordPayment, addToast } = useHospital();
+  const {
+    patients,
+    settings,
+    invoices,
+    paymentTransactions = [],
+    insuranceClaims = [],
+    insuranceProviders = [],
+    recordPayment,
+    addToast,
+  } = useHospital();
 
+  const [searchParams] = useSearchParams();
+  const requestedTab = searchParams.get('tab');
+  const [billingSection, setBillingSection] = useState(
+    requestedTab === 'history' || requestedTab === 'insurance' ? requestedTab : 'invoices'
+  );
+
+  useEffect(() => {
+    if (requestedTab === 'history' || requestedTab === 'insurance' || requestedTab === 'invoices') {
+      setBillingSection(requestedTab);
+    } else if (!requestedTab) {
+      setBillingSection('invoices');
+    }
+  }, [requestedTab]);
   const [statusFilter, setStatusFilter] = useState('All');
   const [viewInv, setViewInv] = useState(null);
   const [payInv, setPayInv] = useState(null);
@@ -35,6 +59,22 @@ export default function PatientBilling() {
         .filter((invoice) => invoice.patientId === activePatientId)
         .sort((a, b) => (b.invoiceDate || '').localeCompare(a.invoiceDate || '')),
     [invoices, activePatientId]
+  );
+
+  const myTransactions = useMemo(
+    () =>
+      paymentTransactions
+        .filter((t) => t.patientId === activePatientId)
+        .sort((a, b) => (b.date || '').localeCompare(a.date || '')),
+    [paymentTransactions, activePatientId]
+  );
+
+  const myClaims = useMemo(
+    () =>
+      insuranceClaims
+        .filter((c) => c.patientId === activePatientId)
+        .sort((a, b) => (b.submittedDate || '').localeCompare(a.submittedDate || '')),
+    [insuranceClaims, activePatientId]
   );
 
   const filteredInvoices = useMemo(() => {
@@ -198,6 +238,118 @@ export default function PatientBilling() {
         </div>
       </div>
 
+      <PatientFilterBar
+        tabs={[
+          { id: 'invoices', label: 'Invoices & Summary', count: myInvoices.length },
+          { id: 'history', label: 'Payment History', count: myTransactions.length },
+          { id: 'insurance', label: 'Insurance & Claims', count: myClaims.length },
+        ]}
+        activeId={billingSection}
+        onChange={setBillingSection}
+      />
+
+      {billingSection === 'history' ? (
+        <div className={`${CARD} overflow-hidden`}>
+          <div className="px-5 py-4 border-b border-[#E5EDF1]">
+            <h2 className="text-[15px] font-semibold text-[#172B3A]">Verified Payment History</h2>
+            <p className="text-xs text-[#64748B] mt-0.5">
+              Complete ledger of settled receipts and transaction references synced with Hospital Finance
+            </p>
+          </div>
+          {myTransactions.length === 0 ? (
+            <EmptyMessage
+              icon={Receipt}
+              title="No payment transactions recorded"
+              description="Settled invoice receipts and transaction references will appear here."
+            />
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-[#FAFBFC] border-b border-[#E5EDF1] text-[11px] font-medium uppercase tracking-wider text-[#64748B]">
+                  <tr>
+                    <th className="px-5 py-3">Transaction Ref</th>
+                    <th className="px-4 py-3">Invoice</th>
+                    <th className="px-4 py-3">Date</th>
+                    <th className="px-4 py-3">Department</th>
+                    <th className="px-4 py-3">Method</th>
+                    <th className="px-4 py-3 text-right">Amount</th>
+                    <th className="px-5 py-3">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#F1F6F9]">
+                  {myTransactions.map((tx) => (
+                    <tr key={tx.id} className="hover:bg-[#FAFBFC]">
+                      <td className="px-5 py-3 font-mono font-semibold text-[#147F80]">{tx.id}</td>
+                      <td className="px-4 py-3 font-mono text-[#172B3A]">{tx.invoiceId}</td>
+                      <td className="px-4 py-3 text-[#64748B]">{formatDate(tx.date)}</td>
+                      <td className="px-4 py-3 text-[#172B3A]">{tx.department}</td>
+                      <td className="px-4 py-3 text-[#64748B]">{tx.method}</td>
+                      <td className="px-4 py-3 text-right font-semibold text-[#159B76] tabular-nums">
+                        {formatINR(tx.amount)}
+                      </td>
+                      <td className="px-5 py-3">
+                        <Badge status={tx.status || 'Completed'} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      ) : billingSection === 'insurance' ? (
+        <div className={`${CARD} overflow-hidden`}>
+          <div className="px-5 py-4 border-b border-[#E5EDF1]">
+            <h2 className="text-[15px] font-semibold text-[#172B3A]">Insurance Coverage &amp; Claims</h2>
+            <p className="text-xs text-[#64748B] mt-0.5">
+              Cashless &amp; reimbursement claim records synchronized with hospital TPA desk
+            </p>
+          </div>
+          {myClaims.length === 0 ? (
+            <EmptyMessage
+              icon={ShieldCheck}
+              title="No active insurance claims on file"
+              description="Accepted TPA panels at MedNexus: Star Health, HDFC ERGO, ICICI Lombard, and CGHS."
+            />
+          ) : (
+            <div className="divide-y divide-[#F1F6F9]">
+              {myClaims.map((claim) => {
+                const provider = insuranceProviders.find((p) => p.id === claim.providerId);
+                return (
+                  <div
+                    key={claim.id}
+                    className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-[#FAFBFC]"
+                  >
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono text-xs font-semibold text-[#147F80]">
+                          {claim.id}
+                        </span>
+                        <Badge status={claim.status} />
+                      </div>
+                      <p className="text-sm font-semibold text-[#172B3A] mt-1">
+                        {provider?.name || claim.providerName || 'Hospital Insurance Partner'}
+                      </p>
+                      <p className="text-xs text-[#64748B] mt-0.5">
+                        Policy {claim.policyNumber || 'On file'} · Submitted {formatDate(claim.submittedDate)} · Linked Invoice {claim.invoiceId}
+                      </p>
+                    </div>
+                    <div className="text-left sm:text-right tabular-nums">
+                      <p className="text-[11px] text-[#64748B]">Claimed / Approved</p>
+                      <p className="text-sm font-semibold text-[#172B3A]">
+                        {formatINR(claim.claimedAmount || claim.claimAmount)} ·{' '}
+                        <span className="text-[#159B76]">
+                          {formatINR(claim.approvedAmount || 0)} approved
+                        </span>
+                      </p>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      ) : (
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
         <div className="xl:col-span-8 bg-white rounded-xl border border-[#E5EDF1] overflow-hidden">
           <div className="px-5 py-4 border-b border-[#E5EDF1] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -349,6 +501,7 @@ export default function PatientBilling() {
           )}
         </div>
       </div>
+      )}
 
       <Modal
         isOpen={Boolean(viewInv)}

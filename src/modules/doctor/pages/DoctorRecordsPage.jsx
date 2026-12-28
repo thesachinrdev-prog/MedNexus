@@ -1,4 +1,5 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Plus, FileText, Pill, FlaskConical, CalendarClock } from 'lucide-react';
 import { useHospital } from '../../../context/HospitalContext';
 import { useUser } from '../../../context/UserContext';
@@ -21,7 +22,16 @@ export default function DoctorRecordsPage() {
     registerOPVisit,
   } = useHospital();
 
-  const [tab, setTab] = useState('diagnoses');
+  const [searchParams] = useSearchParams();
+  const requestedTab = searchParams.get('tab');
+  const validTabs = ['diagnoses', 'prescriptions', 'labs', 'timeline'];
+  const [tab, setTab] = useState(
+    validTabs.includes(requestedTab) ? requestedTab : 'diagnoses'
+  );
+
+  useEffect(() => {
+    setTab(validTabs.includes(requestedTab) ? requestedTab : 'diagnoses');
+  }, [requestedTab]);
   const [patientFilter, setPatientFilter] = useState('All');
   const [search, setSearch] = useState('');
   const [modalOpen, setModalOpen] = useState(false);

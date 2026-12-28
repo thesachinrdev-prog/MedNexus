@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import dayjs from 'dayjs';
+import jsPDF from 'jspdf';
 import {
   CalendarPlus,
   CalendarDays,
@@ -9,10 +10,12 @@ import {
   RefreshCw,
   Table2,
   Clock,
+  Download,
 } from 'lucide-react';
 import { useHospital } from '../../../context/HospitalContext';
 import { useUser } from '../../../context/UserContext';
 import PageHeader from '../../../components/common/PageHeader';
+import SearchInput from '../../../components/common/SearchInput';
 import Avatar from '../../../components/common/Avatar';
 import Badge from '../../../components/common/Badge';
 import DataTable from '../../../components/tables/DataTable';
@@ -35,6 +38,8 @@ export default function PatientAppointments() {
   const navigate = useNavigate();
   const { activePatientId } = useUser();
   const {
+    settings,
+    patients,
     appointments,
     getDoctorById,
     isSlotBooked,
@@ -43,12 +48,52 @@ export default function PatientAppointments() {
   } = useHospital();
 
   const [filter, setFilter] = useState('All');
+  const [search, setSearch] = useState('');
   const [viewMode, setViewMode] = useState('list');
   const [viewApt, setViewApt] = useState(null);
   const [rescheduleTarget, setRescheduleTarget] = useState(null);
   const [cancelTarget, setCancelTarget] = useState(null);
   const [newDate, setNewDate] = useState('');
   const [newSlot, setNewSlot] = useState('');
+
+  const patient = patients.find((p) => p.id === activePatientId);
+
+  const downloadConfirmationPdf = (apt) => {
+    const doc = new jsPDF();
+    const doctor = getDoctorById(apt.doctorId);
+    doc.setFontSize(16);
+    doc.setTextColor(23, 43, 58);
+    doc.text(settings?.hospitalName || 'MedNexus Medical Centre', 14, 22);
+    doc.setFontSize(11);
+    doc.setTextColor(20, 127, 128);
+    doc.text('Appointment Confirmation Slip', 14, 30);
+
+    doc.setFontSize(10);
+    doc.setTextColor(23, 43, 58);
+    const rows = [
+      ['Appointment Reference', apt.id],
+      ['Patient Name', `${patient?.fullName || activePatientId} (${activePatientId})`],
+      ['Attending Doctor', `${doctor?.name || apt.doctorId} (${doctor?.specialization || apt.department})`],
+      ['Department', apt.department],
+      ['Scheduled Date', formatDate(apt.date)],
+      ['Time Slot', apt.timeSlot],
+      ['Visit Type', apt.type || 'Consultation'],
+      ['Current Status', apt.status],
+      ['Reason for Visit', apt.reason || 'Outpatient consultation'],
+    ];
+    let y = 44;
+    rows.forEach(([k, v]) => {
+      doc.setFont(undefined, 'bold');
+      doc.text(`${k}:`, 14, y);
+      doc.setFont(undefined, 'normal');
+      doc.text(String(v || '—'), 68, y);
+      y += 9;
+    });
+    doc.setFontSize(8.5);
+    doc.setTextColor(100, 116, 139);
+    doc.text('Please arrive 15 minutes prior to your scheduled consultation slot.', 14, y + 8);
+    doc.save(`MedNexus_Appointment_${apt.id}.pdf`);
+  };
 
   const allMyApts = useMemo(
     () =>
@@ -61,17 +106,25 @@ export default function PatientAppointments() {
   );
 
   const myApts = useMemo(() => {
-    if (filter === 'Upcoming') {
-      return allMyApts.filter((a) => a.status === 'Upcoming' || a.status === 'Pending');
-    }
-    if (filter === 'Completed') {
-      return allMyApts.filter((a) => a.status === 'Completed');
-    }
-    if (filter === 'Cancelled') {
-      return allMyApts.filter((a) => a.status === 'Cancelled');
-    }
-    return allMyApts;
-  }, [allMyApts, filter]);
+    const q = search.trim().toLowerCase();
+    return allMyApts.filter((a) => {
+      const matchTab =
+        filter === 'All' ||
+        (filter === 'Upcoming' && (a.status === 'Upcoming' || a.status === 'Pending')) ||
+        (filter === 'Completed' && a.status === 'Completed') ||
+        (filter === 'Rescheduled' && a.status === 'Rescheduled') ||
+        (filter === 'Cancelled' && a.status === 'Cancelled');
+      if (!matchTab) return false;
+      if (!q) return true;
+      const docName = getDoctorById(a.doctorId)?.name || '';
+      return (
+        a.id.toLowerCase().includes(q) ||
+        a.department.toLowerCase().includes(q) ||
+        docName.toLowerCase().includes(q) ||
+        (a.reason || '').toLowerCase().includes(q)
+      );
+    });
+  }, [allMyApts, filter, search, getDoctorById]);
 
   const upcomingCount = allMyApts.filter(
     (a) =>
@@ -219,6 +272,11 @@ export default function PatientAppointments() {
           { id: 'Upcoming', label: 'Upcoming', count: upcomingCount },
           { id: 'Completed', label: 'Completed', count: completedCount },
           {
+            id: 'Rescheduled',
+            label: 'Rescheduled',
+            count: allMyApts.filter((a) => a.status === 'Rescheduled').length,
+          },
+          {
             id: 'Cancelled',
             label: 'Cancelled',
             count: allMyApts.filter((a) => a.status === 'Cancelled').length,
@@ -227,7 +285,15 @@ export default function PatientAppointments() {
         activeId={filter}
         onChange={setFilter}
         rightSlot={
-          <div className="inline-flex items-center rounded-lg border border-[#E5EDF1] bg-[#F7F9FB] p-0.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="w-48 sm:w-56">
+              <SearchInput
+                value={search}
+                onChange={setSearch}
+                placeholder="Search doctor, ID, dept..."
+              />
+            </div>
+            <div className="inline-flex items-center rounded-lg border border-[#E5EDF1] bg-[#F7F9FA] p-0.5">
             <button
               type="button"
               onClick={() => setViewMode('list')}
@@ -248,6 +314,7 @@ export default function PatientAppointments() {
               <CalendarDays className="w-3.5 h-3.5" />
               Calendar Agenda
             </button>
+          </div>
           </div>
         }
       />
@@ -344,34 +411,46 @@ export default function PatientAppointments() {
         subtitle={viewApt ? `${formatDate(viewApt.date)} · ${viewApt.timeSlot}` : ''}
         size="md"
         footer={
-          viewApt && (viewApt.status === 'Upcoming' || viewApt.status === 'Pending') ? (
+          viewApt && (
             <>
               <button
                 type="button"
-                onClick={() => {
-                  const target = viewApt;
-                  setViewApt(null);
-                  openReschedule(target);
-                }}
+                onClick={() => downloadConfirmationPdf(viewApt)}
                 className={SECONDARY_BUTTON}
               >
-                <RefreshCw className="w-3.5 h-3.5 text-[#147F80]" />
-                Reschedule
+                <Download className="w-3.5 h-3.5 text-[#147F80]" />
+                Confirmation PDF
               </button>
-              <button
-                type="button"
-                onClick={() => {
-                  const target = viewApt;
-                  setViewApt(null);
-                  setCancelTarget(target);
-                }}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-[#FECACA] bg-[#FEF2F2] text-xs font-semibold text-[#B91C1C] hover:bg-[#FEE2E2] transition-colors"
-              >
-                <XCircle className="w-3.5 h-3.5" />
-                Cancel
-              </button>
+              {(viewApt.status === 'Upcoming' || viewApt.status === 'Pending') && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const target = viewApt;
+                      setViewApt(null);
+                      openReschedule(target);
+                    }}
+                    className={SECONDARY_BUTTON}
+                  >
+                    <RefreshCw className="w-3.5 h-3.5 text-[#147F80]" />
+                    Reschedule
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const target = viewApt;
+                      setViewApt(null);
+                      setCancelTarget(target);
+                    }}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-[#FECACA] bg-[#FEF2F2] text-xs font-semibold text-[#D95353] hover:bg-[#FEE2E2] transition-colors"
+                  >
+                    <XCircle className="w-3.5 h-3.5" />
+                    Cancel
+                  </button>
+                </>
+              )}
             </>
-          ) : null
+          )
         }
       >
         {viewApt && (

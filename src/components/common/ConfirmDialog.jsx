@@ -39,7 +39,7 @@ export default function ConfirmDialog({
       <div className="flex items-start gap-3.5">
         <div
           className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${
-            variant === 'danger' ? 'bg-[#FEF2F2] text-[#DC6262]' : 'bg-[#FFFBEB] text-[#D99A35]'
+            variant === 'danger' ? 'bg-[#FEF2F2] text-[#DC5353]' : 'bg-[#FFFBEB] text-[#E5A329]'
           }`}
         >
           <AlertTriangle className="w-5 h-5" />

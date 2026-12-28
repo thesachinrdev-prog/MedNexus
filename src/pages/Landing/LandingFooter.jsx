@@ -3,589 +3,330 @@ import { Link } from 'react-router-dom';
 import { motion, useReducedMotion } from 'framer-motion';
 import {
   ArrowRight,
-  ArrowUpRight,
-  ChevronDown,
   Mail,
   Phone,
   MapPin,
   ShieldCheck,
+  FileText,
   HelpCircle,
-  Clock,
-  ExternalLink,
 } from 'lucide-react';
-
 import { useHospital } from '../../context/HospitalContext';
 import mednexusLogo from '../../assets/mednexus-logo.png';
 import Modal from '../../components/common/Modal';
+import { scrollToLandingSection } from './LandingNavbar';
+import { EASE_OUT } from '../../utils/motion';
 
-const FOOTER_FAQS = [
-  {
-    q: 'What does MedNexus manage across a hospital?',
-    a: 'MedNexus unifies patient registration and EHR profiles, doctor schedules, appointment conflict prevention, outpatient tokens, inpatient admissions, 5-ward bed tracking, laboratory orders, pharmacy inventory, GST billing, and operational analytics in one shared workspace.',
+const SUPPORT_MODALS = {
+  help: {
+    title: 'Workspace Access & Support Guide',
+    sections: [
+      {
+        heading: 'Getting Started With Roles',
+        body: 'Click Explore Platform to select a role from the Workspace Selector (/portal), or choose Administrator, Doctor, Receptionist, or Patient directly under Workspaces.',
+      },
+      {
+        heading: 'Guided In-Browser Environment',
+        body: 'All hospital records, laboratory orders, beds, and billing invoices synchronize inside the active session without external backend dependencies.',
+      },
+    ],
   },
-  {
-    q: 'Which user roles are supported in the platform?',
-    a: 'MedNexus provides dedicated role-scoped portals for Healthcare Administrators, Doctors, Receptionists (Front Desk Coordinators), and Patients, accessible from the Role Portal or Sign In page.',
+  documentation: {
+    title: 'MedNexus Platform Documentation Overview',
+    sections: [
+      {
+        heading: 'Connected Module Architecture',
+        body: 'Ten integrated modules cover Patient Management, Doctor Management, Appointment Management, OP & IP Workflows, Bed & Ward Capacity, Laboratory, Pharmacy, Billing & Finance, and Analytics & Reports.',
+      },
+      {
+        heading: 'Consistent Accounting & Clinical Rules',
+        body: 'Outpatient queues, inpatient ward transfers, diagnostic verification, and financial ledger entries read from shared centralized context stores.',
+      },
+    ],
   },
-  {
-    q: 'How are clinical and operational modules connected?',
-    a: 'All modules read and write to a centralized HospitalContext state. Registering a patient, booking an appointment, completing a consultation, issuing a lab request, dispensing medicine, or discharging an inpatient updates related records and dashboards immediately.',
+  privacy: {
+    title: 'Data Privacy & Role Governance',
+    sections: [
+      {
+        heading: 'Role-Scoped Access Boundaries',
+        body: 'Administrator, Doctor, Receptionist, and Patient workspaces scope navigation and patient records strictly to each role’s operational workflows.',
+      },
+      {
+        heading: 'Demonstration Disclaimer',
+        body: 'Hospital network institutions and specialist directory profiles showcased on the public page are illustrative demonstration examples.',
+      },
+    ],
   },
-  {
-    q: 'How is data handled in this environment?',
-    a: 'This web application runs as an interactive frontend demonstration using curated hospital mock datasets and browser-local state. Do not enter real protected health information.',
+  terms: {
+    title: 'Platform Terms of Demonstration',
+    sections: [
+      {
+        heading: 'Evaluation Scope',
+        body: 'Designed to present connected hospital operations, scheduling continuity, ward occupancy monitoring, and enterprise healthcare UI workflows.',
+      },
+    ],
   },
-];
-
-const PLATFORM_LINKS = [
-  { label: 'Overview', anchor: 'home' },
-  { label: 'Patient Management', to: '/patients' },
-  { label: 'Doctor Management', to: '/doctors' },
-  { label: 'Appointments', to: '/appointments' },
-  { label: 'Hospital Operations', to: '/bed-management' },
-  { label: 'Analytics & Reports', to: '/analytics' },
-];
-
-const SOLUTIONS_LINKS = [
-  { label: 'For Hospitals', anchor: 'solutions' },
-  { label: 'For Doctors', to: '/doctor/dashboard' },
-  { label: 'For Receptionists', to: '/receptionist/dashboard' },
-  { label: 'For Healthcare Administrators', to: '/admin/dashboard' },
-];
-
-function FooterNavItem({ item, onAnchor }) {
-  const baseClass =
-    'group inline-flex items-center gap-1.5 py-1 text-[13px] font-medium text-[#94A3B8] transition-colors duration-200 hover:text-white focus-visible:outline-none focus-visible:text-[#2DD4BF] focus-visible:underline';
-
-  if (item.to) {
-    return (
-      <Link to={item.to} className={baseClass}>
-        <span className="transition-transform duration-200 group-hover:translate-x-0.5">
-          {item.label}
-        </span>
-      </Link>
-    );
-  }
-
-  if (item.anchor) {
-    return (
-      <a
-        href={`#${item.anchor}`}
-        onClick={(e) => {
-          e.preventDefault();
-          onAnchor(item.anchor);
-        }}
-        className={baseClass}
-      >
-        <span className="transition-transform duration-200 group-hover:translate-x-0.5">
-          {item.label}
-        </span>
-      </a>
-    );
-  }
-
-  return (
-    <button type="button" onClick={item.onClick} className={baseClass}>
-      <span className="transition-transform duration-200 group-hover:translate-x-0.5">
-        {item.label}
-      </span>
-    </button>
-  );
-}
-
-function FooterColumn({ id, title, openSection, onToggle, children }) {
-  const isOpen = openSection === id;
-
-  return (
-    <div className="border-b border-white/[0.08] md:border-b-0">
-      <button
-        type="button"
-        onClick={() => onToggle(id)}
-        aria-expanded={isOpen}
-        aria-controls={`footer-col-${id}`}
-        className="flex w-full items-center justify-between py-3.5 text-left md:hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#147F80] rounded-lg"
-      >
-        <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-white">
-          {title}
-        </span>
-        <ChevronDown
-          size={15}
-          className={`text-[#94A3B8] transition-transform duration-200 ${
-            isOpen ? 'rotate-180 text-[#2DD4BF]' : ''
-          }`}
-        />
-      </button>
-
-      <h3 className="hidden md:block text-[11px] font-semibold uppercase tracking-[0.14em] text-white">
-        {title}
-      </h3>
-
-      <div
-        id={`footer-col-${id}`}
-        className={`${isOpen ? 'block pb-4' : 'hidden'} md:block md:mt-4 md:pb-0`}
-      >
-        {children}
-      </div>
-    </div>
-  );
-}
+};
 
 export default function LandingFooter() {
+  const shouldReduceMotion = useReducedMotion();
   const { settings } = useHospital();
-  const reduceMotion = useReducedMotion();
+  const [modalKey, setModalKey] = useState(null);
 
-  const [openMobileCol, setOpenMobileCol] = useState('platform');
-  const [activeModal, setActiveModal] = useState(null);
-  const [openFaqIdx, setOpenFaqIdx] = useState(0);
+  const hospitalName = settings?.hospitalName || 'MedNexus Medical Centre';
+  const email = settings?.email || 'care@mednexushospital.in';
+  const phone = settings?.phone || '+91 452 412 8800';
+  const address =
+    settings?.address || '42, Anna Nagar East Main Road, Madurai, Tamil Nadu 625020';
 
-  const toggleMobileCol = (key) => {
-    setOpenMobileCol((prev) => (prev === key ? null : key));
-  };
-
-  const scrollToSection = (id) => {
-    document.getElementById(id)?.scrollIntoView({
-      behavior: reduceMotion ? 'auto' : 'smooth',
-      block: 'start',
-    });
-  };
-
-  const resourceLinks = [
-    { label: 'About MedNexus', anchor: 'about' },
-    { label: 'Contact Us', anchor: 'contact' },
-    { label: 'Help & Support', onClick: () => setActiveModal('support') },
-    { label: 'FAQs', onClick: () => setActiveModal('faq') },
-  ];
-
-  const currentYear = Math.max(2026, new Date().getFullYear());
-  const telHref = `tel:${(settings.phone || '').replace(/\s+/g, '')}`;
+  const activeModal = modalKey ? SUPPORT_MODALS[modalKey] : null;
+  const currentYear = new Date().getFullYear();
 
   return (
-    <>
-      {/* =====================================================
-          PRE-FOOTER ENTERPRISE CTA
-      ===================================================== */}
-      <section className="bg-white px-4 sm:px-6 lg:px-8 pt-4 pb-16 sm:pb-20">
-        <motion.div
-          initial={reduceMotion ? false : { opacity: 0, y: 18 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: 0.25 }}
-          transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-          className="relative mx-auto max-w-7xl overflow-hidden rounded-2xl border border-[#163A3E] bg-[#0B2427] px-6 py-10 sm:px-10 sm:py-12 lg:px-14 lg:py-14"
-        >
-          <div className="absolute inset-x-0 top-0 h-px bg-[#147F80]/70" />
-
-          <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-8">
-            <div className="max-w-2xl">
-              <div className="inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#5EEAD4]">
-                <ShieldCheck size={14} className="text-[#2DD4BF]" />
-                <span>Unified Hospital Operations</span>
-              </div>
-
-              <h2 className="mt-3.5 text-2xl sm:text-3xl lg:text-[34px] font-bold tracking-[-0.03em] leading-[1.18] text-white">
-                Ready to Transform Your Hospital Operations?
+    <footer className="bg-[#102630] text-white">
+      {/* ================= 10. FINAL CALL TO ACTION ================= */}
+      <div className="border-b border-white/10">
+        <div className="max-w-[1320px] mx-auto px-6 lg:px-10 py-20 sm:py-24 lg:py-28">
+          <motion.div
+            initial={shouldReduceMotion ? false : { opacity: 0, y: 18 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.25 }}
+            transition={{ duration: 0.48, ease: EASE_OUT }}
+            className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-end"
+          >
+            <div className="lg:col-span-7">
+              <p className="text-[11px] font-semibold tracking-[0.18em] uppercase text-[#5EEAD4] mb-4">
+                GET STARTED WITH MEDNEXUS
+              </p>
+              <h2 className="text-[34px] sm:text-[46px] lg:text-[54px] font-semibold tracking-[-0.035em] leading-[1.06] text-white max-w-[720px]">
+                Bring Your Hospital Operations Together.
               </h2>
-
-              <p className="mt-3 text-sm sm:text-[15px] leading-relaxed text-[#CBD5E1]">
-                Bring your hospital workflows, patient care, and administration
-                together with MedNexus.
+              <p className="mt-5 text-[16.5px] sm:text-[18px] leading-[1.65] text-[#B7C9D1] max-w-[580px]">
+                Experience a more connected approach to managing healthcare services,
+                clinical workflows, and hospital administration.
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-3 shrink-0">
-              <Link
-                to="/portal"
-                className="group inline-flex items-center gap-2.5 rounded-xl bg-[#147F80] px-6 py-3.5 text-[13px] font-semibold text-white transition-colors duration-200 hover:bg-[#189495] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5EEAD4] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0B2427]"
-              >
-                Get Started
-                <ArrowRight
-                  size={15}
-                  className="transition-transform duration-200 group-hover:translate-x-0.5"
-                />
-              </Link>
-
-              <button
-                type="button"
-                onClick={() => scrollToSection('modules')}
-                className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/[0.04] px-5 py-3.5 text-[13px] font-semibold text-white transition-colors duration-200 hover:border-white/30 hover:bg-white/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5EEAD4] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0B2427]"
-              >
-                Explore MedNexus
-                <ArrowUpRight size={15} className="text-[#5EEAD4]" />
-              </button>
-            </div>
-          </div>
-        </motion.div>
-      </section>
-
-      {/* =====================================================
-          ENTERPRISE FOOTER
-      ===================================================== */}
-      <footer
-        aria-label="Site footer"
-        className="border-t border-[#1E293B] bg-[#08131D] text-[#94A3B8]"
-      >
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pt-14 pb-8 sm:pt-16">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-10 pb-12 border-b border-white/[0.08]">
-            {/* Brand Identity */}
-            <div className="lg:col-span-4">
-              <Link
-                to="/"
-                onClick={(e) => {
-                  e.preventDefault();
-                  scrollToSection('home');
-                }}
-                className="inline-flex items-center gap-3 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#147F80] rounded-xl"
-              >
-                <img
-                  src={mednexusLogo}
-                  alt="MedNexus"
-                  className="h-10 w-10 rounded-xl object-cover ring-1 ring-white/15 transition-transform duration-200 group-hover:scale-[1.03]"
-                />
-                <div className="leading-none">
-                  <span className="block text-[18px] font-bold tracking-[-0.03em] text-white">
-                    MedNexus
-                  </span>
-                  <span className="mt-1 block text-[9px] font-semibold uppercase tracking-[0.16em] text-[#64748B]">
-                    Healthcare Intelligence
-                  </span>
-                </div>
-              </Link>
-
-              <p className="mt-5 text-[14px] font-semibold tracking-[-0.01em] text-white">
-                Connecting Healthcare. Simplifying Every Journey.
-              </p>
-
-              <p className="mt-2.5 max-w-sm text-[13px] leading-6 text-[#94A3B8]">
-                An integrated hospital management platform connecting patient
-                records, clinical scheduling, inpatient wards, diagnostics,
-                pharmacy, and billing across one reliable system.
-              </p>
-
-              <div className="mt-6 flex flex-wrap items-center gap-3">
-                <Link
-                  to="/login"
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/[0.04] px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:border-[#147F80] hover:bg-[#147F80]/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#147F80]"
-                >
-                  Workspace Sign In
-                  <ArrowRight size={13} className="text-[#5EEAD4]" />
-                </Link>
-
+            <div className="lg:col-span-5 lg:flex lg:justify-end">
+              <div className="flex flex-wrap items-center gap-4">
                 <Link
                   to="/portal"
-                  className="inline-flex items-center gap-1.5 px-2 py-2 text-xs font-medium text-[#5EEAD4] transition-colors hover:text-white focus-visible:outline-none focus-visible:underline"
+                  className="group inline-flex items-center justify-center gap-2.5 h-12 px-7 rounded-full bg-[#147F80] hover:bg-[#19999B] text-[14.5px] font-medium text-white transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#5EEAD4]/50"
                 >
-                  Role Portal
-                  <ExternalLink size={12} />
+                  <span>Explore Platform</span>
+                  <ArrowRight className="w-4 h-4 transition-transform duration-150 group-hover:translate-x-0.5" />
+                </Link>
+
+                <Link
+                  to="/login"
+                  className="inline-flex items-center justify-center h-12 px-6 rounded-full border border-white/25 hover:border-white text-[14.5px] font-medium text-white transition-colors"
+                >
+                  Access Workspace
                 </Link>
               </div>
             </div>
+          </motion.div>
+        </div>
+      </div>
 
-            {/* Navigation & Contact Columns */}
-            <div className="lg:col-span-8 grid grid-cols-1 md:grid-cols-4 gap-0 md:gap-7">
-              <FooterColumn
-                id="platform"
-                title="Platform"
-                openSection={openMobileCol}
-                onToggle={toggleMobileCol}
-              >
-                <ul className="space-y-2">
-                  {PLATFORM_LINKS.map((item) => (
-                    <li key={item.label}>
-                      <FooterNavItem item={item} onAnchor={scrollToSection} />
-                    </li>
-                  ))}
-                </ul>
-              </FooterColumn>
+      {/* ================= 11. STRUCTURED EDITORIAL FOOTER ================= */}
+      <div className="max-w-[1320px] mx-auto px-6 lg:px-10 py-14 sm:py-16">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-10 lg:gap-8">
+          {/* BRAND */}
+          <div className="lg:col-span-4 lg:pr-8">
+            <Link
+              to="/"
+              onClick={(e) => {
+                e.preventDefault();
+                scrollToLandingSection('home');
+              }}
+              className="inline-flex items-center gap-3 group"
+            >
+              <img
+                src={mednexusLogo}
+                alt="MedNexus"
+                className="w-8 h-8 rounded-md object-cover ring-1 ring-white/15 shrink-0"
+              />
+              <div className="leading-none">
+                <span className="block text-[16px] font-semibold tracking-[-0.02em] text-white group-hover:text-[#5EEAD4] transition-colors">
+                  MedNexus
+                </span>
+                <span className="block text-[9.5px] font-semibold tracking-[0.14em] uppercase text-[#94B0BA] mt-1">
+                  Healthcare Intelligence
+                </span>
+              </div>
+            </Link>
 
-              <FooterColumn
-                id="solutions"
-                title="Solutions"
-                openSection={openMobileCol}
-                onToggle={toggleMobileCol}
-              >
-                <ul className="space-y-2">
-                  {SOLUTIONS_LINKS.map((item) => (
-                    <li key={item.label}>
-                      <FooterNavItem item={item} onAnchor={scrollToSection} />
-                    </li>
-                  ))}
-                </ul>
-              </FooterColumn>
+            <p className="mt-4 text-[13.5px] leading-[1.68] text-[#A8BFC8] max-w-[330px]">
+              One unified hospital management system connecting patients,
+              physicians, clinical departments, inpatient capacity, and financial operations.
+            </p>
 
-              <FooterColumn
-                id="resources"
-                title="Resources"
-                openSection={openMobileCol}
-                onToggle={toggleMobileCol}
-              >
-                <ul className="space-y-2">
-                  {resourceLinks.map((item) => (
-                    <li key={item.label}>
-                      <FooterNavItem item={item} onAnchor={scrollToSection} />
-                    </li>
-                  ))}
-                </ul>
-              </FooterColumn>
-
-              <FooterColumn
-                id="contact"
-                title="Get in Touch"
-                openSection={openMobileCol}
-                onToggle={toggleMobileCol}
-              >
-                <ul className="space-y-3 text-[13px]">
-                  <li>
-                    <a
-                      href={`mailto:${settings.email}`}
-                      className="group flex items-start gap-2.5 text-[#94A3B8] transition-colors hover:text-white focus-visible:outline-none focus-visible:text-[#2DD4BF]"
-                    >
-                      <Mail
-                        size={14}
-                        className="mt-0.5 shrink-0 text-[#2DD4BF]"
-                      />
-                      <span className="break-all leading-5">
-                        {settings.email}
-                      </span>
-                    </a>
-                  </li>
-
-                  <li>
-                    <a
-                      href={telHref}
-                      className="group flex items-start gap-2.5 text-[#94A3B8] transition-colors hover:text-white focus-visible:outline-none focus-visible:text-[#2DD4BF]"
-                    >
-                      <Phone
-                        size={14}
-                        className="mt-0.5 shrink-0 text-[#2DD4BF]"
-                      />
-                      <span className="leading-5">{settings.phone}</span>
-                    </a>
-                  </li>
-
-                  <li>
-                    <button
-                      type="button"
-                      onClick={() => scrollToSection('contact')}
-                      className="flex items-start gap-2.5 text-left text-[#94A3B8] transition-colors hover:text-white focus-visible:outline-none focus-visible:text-[#2DD4BF]"
-                    >
-                      <MapPin
-                        size={14}
-                        className="mt-0.5 shrink-0 text-[#2DD4BF]"
-                      />
-                      <span className="leading-5">{settings.address}</span>
-                    </button>
-                  </li>
-                </ul>
-              </FooterColumn>
+            <div className="mt-6 space-y-2 text-[12.5px] text-[#9FB8C3]">
+              <div className="flex items-center gap-2">
+                <Mail className="w-3.5 h-3.5 text-[#5EEAD4] shrink-0" />
+                <a href={`mailto:${email}`} className="hover:text-white transition-colors">
+                  {email}
+                </a>
+              </div>
+              <div className="flex items-center gap-2">
+                <Phone className="w-3.5 h-3.5 text-[#5EEAD4] shrink-0" />
+                <a
+                  href={`tel:${phone.replace(/\s+/g, '')}`}
+                  className="hover:text-white transition-colors"
+                >
+                  {phone}
+                </a>
+              </div>
+              <div className="flex items-start gap-2">
+                <MapPin className="w-3.5 h-3.5 text-[#5EEAD4] shrink-0 mt-0.5" />
+                <span className="leading-snug">{address}</span>
+              </div>
             </div>
           </div>
 
-          {/* Bottom Legal & Status Bar */}
-          <div className="pt-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-[#64748B]">
-              <span>Copyright © {currentYear} MedNexus. All rights reserved.</span>
-              
-            </div>
-
-            <div className="flex flex-wrap items-center gap-5 text-xs font-medium text-[#94A3B8]">
-              <button
-                type="button"
-                onClick={() => setActiveModal('privacy')}
-                className="transition-colors hover:text-white focus-visible:outline-none focus-visible:underline"
-              >
-                Privacy Policy
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setActiveModal('terms')}
-                className="transition-colors hover:text-white focus-visible:outline-none focus-visible:underline"
-              >
-                Terms &amp; Conditions
-              </button>
-            </div>
+          {/* PLATFORM */}
+          <div className="lg:col-span-2 lg:col-start-6">
+            <h3 className="text-[11px] font-semibold tracking-[0.15em] uppercase text-[#5EEAD4] mb-4">
+              PLATFORM
+            </h3>
+            <ul className="space-y-2.5 text-[13.5px] text-[#C5D6DC]">
+              {[
+                { label: 'About', target: 'about' },
+                { label: 'Modules', target: 'modules' },
+                { label: 'Features', target: 'features' },
+                { label: 'Solutions', target: 'solutions' },
+              ].map((item) => (
+                <li key={item.target}>
+                  <button
+                    type="button"
+                    onClick={() => scrollToLandingSection(item.target)}
+                    className="hover:text-white transition-colors"
+                  >
+                    {item.label}
+                  </button>
+                </li>
+              ))}
+            </ul>
           </div>
-        </div>
-      </footer>
 
-      {/* =====================================================
-          FOOTER RESOURCE & LEGAL MODALS
-      ===================================================== */}
-      <Modal
-        isOpen={activeModal === 'privacy' || activeModal === 'terms'}
-        onClose={() => setActiveModal(null)}
-        title={
-          activeModal === 'privacy'
-            ? 'Privacy Policy — MedNexus Demo'
-            : 'Terms & Conditions — MedNexus Demo'
-        }
-        size="md"
-        footer={
-          <button
-            type="button"
-            onClick={() => setActiveModal(null)}
-            className="rounded-lg bg-[#172B3A] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#147F80] transition-colors"
-          >
-            Close
-          </button>
-        }
-      >
-        <div className="space-y-4 text-xs leading-6 text-[#64748B]">
-          {activeModal === 'privacy' ? (
-            <>
-              <p>
-                MedNexus is a frontend healthcare SaaS demonstration platform.
-                All patient, doctor, clinical, laboratory, and billing records
-                displayed in this application are fictional mock datasets
-                created solely for evaluation and demonstration.
-              </p>
-              <p>
-                No data is transmitted to external servers, databases, or
-                third-party APIs. Session edits remain within browser-local
-                storage/memory and must never be used for real protected health
-                information.
-              </p>
-            </>
-          ) : (
-            <>
-              <p>
-                This MedNexus web application demonstrates integrated hospital
-                operations workflows including outpatient registration,
-                inpatient admissions, ward bed allocation, pharmacy inventory,
-                laboratory reporting, and billing.
-              </p>
-              <p>
-                It is intended exclusively for UI/UX evaluation and software
-                architecture demonstration, and is not certified for live
-                clinical decision-making or patient care delivery.
-              </p>
-            </>
-          )}
-        </div>
-      </Modal>
+          {/* WORKSPACES */}
+          <div className="lg:col-span-3">
+            <h3 className="text-[11px] font-semibold tracking-[0.15em] uppercase text-[#5EEAD4] mb-4">
+              WORKSPACES
+            </h3>
+            <ul className="space-y-2.5 text-[13.5px] text-[#C5D6DC]">
+              <li>
+                <Link to="/login?role=admin" className="hover:text-white transition-colors">
+                  Administrator
+                </Link>
+              </li>
+              <li>
+                <Link to="/login?role=doctor" className="hover:text-white transition-colors">
+                  Doctor
+                </Link>
+              </li>
+              <li>
+                <Link to="/login?role=receptionist" className="hover:text-white transition-colors">
+                  Receptionist
+                </Link>
+              </li>
+              <li>
+                <Link to="/login?role=patient" className="hover:text-white transition-colors">
+                  Patient
+                </Link>
+              </li>
+            </ul>
+          </div>
 
-      <Modal
-        isOpen={activeModal === 'faq'}
-        onClose={() => setActiveModal(null)}
-        title="Frequently Asked Questions"
-        subtitle="Platform capabilities, user roles, and interactive workflows"
-        size="md"
-        footer={
-          <button
-            type="button"
-            onClick={() => setActiveModal(null)}
-            className="rounded-lg bg-[#172B3A] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#147F80] transition-colors"
-          >
-            Done
-          </button>
-        }
-      >
-        <div className="divide-y divide-[#E5EDF1] border border-[#E5EDF1] rounded-xl overflow-hidden">
-          {FOOTER_FAQS.map((item, idx) => {
-            const open = openFaqIdx === idx;
-            return (
-              <div key={item.q} className="bg-white">
+          {/* SUPPORT */}
+          <div className="lg:col-span-2">
+            <h3 className="text-[11px] font-semibold tracking-[0.15em] uppercase text-[#5EEAD4] mb-4">
+              SUPPORT
+            </h3>
+            <ul className="space-y-2.5 text-[13.5px] text-[#C5D6DC]">
+              <li>
                 <button
                   type="button"
-                  onClick={() => setOpenFaqIdx(open ? -1 : idx)}
-                  aria-expanded={open}
-                  className="flex w-full items-center justify-between gap-4 px-4 py-3.5 text-left text-xs font-semibold text-[#172B3A] hover:bg-[#FAFBFC] transition-colors"
+                  onClick={() => scrollToLandingSection('contact')}
+                  className="hover:text-white transition-colors"
                 >
-                  <span>{item.q}</span>
-                  <ChevronDown
-                    size={15}
-                    className={`shrink-0 text-[#64748B] transition-transform duration-200 ${
-                      open ? 'rotate-180 text-[#147F80]' : ''
-                    }`}
-                  />
+                  Contact
                 </button>
-                {open && (
-                  <div className="px-4 pb-4 text-xs leading-6 text-[#64748B]">
-                    {item.a}
-                  </div>
-                )}
-              </div>
-            );
-          })}
+              </li>
+              <li>
+                <button
+                  type="button"
+                  onClick={() => setModalKey('help')}
+                  className="inline-flex items-center gap-1.5 hover:text-white transition-colors"
+                >
+                  <HelpCircle className="w-3.5 h-3.5 text-[#5EEAD4]" />
+                  <span>Help</span>
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
+                  onClick={() => setModalKey('documentation')}
+                  className="inline-flex items-center gap-1.5 hover:text-white transition-colors"
+                >
+                  <FileText className="w-3.5 h-3.5 text-[#5EEAD4]" />
+                  <span>Documentation</span>
+                </button>
+              </li>
+            </ul>
+          </div>
         </div>
-      </Modal>
 
-      <Modal
-        isOpen={activeModal === 'support'}
-        onClose={() => setActiveModal(null)}
-        title="Help & Support"
-        subtitle="Guided access for evaluators and hospital administrators"
-        size="md"
-        footer={
-          <div className="flex items-center gap-2">
-            <Link
-              to="/portal"
-              onClick={() => setActiveModal(null)}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#147F80] px-4 py-2 text-xs font-semibold text-white hover:bg-[#116B6C] transition-colors"
-            >
-              Open Role Portal
-              <ArrowRight size={13} />
-            </Link>
+        {/* Bottom Copyright Bar */}
+        <div className="mt-12 pt-6 border-t border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-[12.5px] text-[#8FA8B2]">
+          <p>
+            © {currentYear} {hospitalName} &middot; MedNexus Healthcare Intelligence. All rights reserved.
+          </p>
+          <div className="flex flex-wrap items-center gap-6">
             <button
               type="button"
-              onClick={() => setActiveModal(null)}
-              className="rounded-lg border border-[#E5EDF1] bg-white px-4 py-2 text-xs font-semibold text-[#172B3A] hover:bg-[#F8FAFC] transition-colors"
+              onClick={() => setModalKey('privacy')}
+              className="inline-flex items-center gap-1.5 hover:text-white transition-colors"
             >
-              Close
+              <ShieldCheck className="w-3.5 h-3.5" />
+              <span>Privacy Governance</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setModalKey('terms')}
+              className="hover:text-white transition-colors"
+            >
+              Terms of Use
             </button>
           </div>
-        }
-      >
-        <div className="space-y-4 text-xs text-[#64748B]">
-          <div className="rounded-xl border border-[#E5EDF1] bg-[#FAFBFC] p-4 space-y-2">
-            <div className="flex items-center gap-2 font-semibold text-[#172B3A]">
-              <HelpCircle size={15} className="text-[#147F80]" />
-              <span>Quick Start Walkthrough</span>
-            </div>
-            <p className="leading-6">
-              Select any workspace role from the Role Portal or use the
-              quick-select demo credentials on the Sign In screen to explore
-              Administrator, Doctor, Receptionist, and Patient workflows.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="rounded-xl border border-[#E5EDF1] p-3.5">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
-                Email Support
-              </p>
-              <a
-                href={`mailto:${settings.email}`}
-                className="mt-1 inline-flex items-center gap-1.5 font-semibold text-[#172B3A] hover:text-[#147F80]"
-              >
-                <Mail size={13} className="text-[#147F80]" />
-                {settings.email}
-              </a>
-            </div>
-
-            <div className="rounded-xl border border-[#E5EDF1] p-3.5">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
-                Front Desk Phone
-              </p>
-              <a
-                href={telHref}
-                className="mt-1 inline-flex items-center gap-1.5 font-semibold text-[#172B3A] hover:text-[#147F80]"
-              >
-                <Phone size={13} className="text-[#147F80]" />
-                {settings.phone}
-              </a>
-            </div>
-          </div>
-
-          {settings.workingHours?.weekdayHours && (
-            <div className="flex items-center gap-2 text-[11px] text-[#64748B]">
-              <Clock size={13} className="text-[#147F80]" />
-              <span>
-                Hospital Desk Hours: {settings.workingHours.weekdayHours}
-              </span>
-            </div>
-          )}
         </div>
+      </div>
+
+      {/* Info Modal */}
+      <Modal
+        isOpen={Boolean(activeModal)}
+        onClose={() => setModalKey(null)}
+        title={activeModal?.title || ''}
+        size="md"
+      >
+        {activeModal && (
+          <div className="space-y-4 py-1">
+            {activeModal.sections.map((section) => (
+              <div
+                key={section.heading}
+                className="rounded-xl bg-[#FAFBFC] border border-[#E5EDF1] p-4"
+              >
+                <h4 className="text-[14px] font-semibold text-[#172B3A]">
+                  {section.heading}
+                </h4>
+                <p className="mt-1.5 text-[13.5px] leading-[1.6] text-[#526577]">
+                  {section.body}
+                </p>
+              </div>
+            ))}
+          </div>
+        )}
       </Modal>
-    </>
+    </footer>
   );
 }

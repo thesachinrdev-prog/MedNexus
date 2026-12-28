@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { motion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import { ArrowUpDown, ArrowUp, ArrowDown, ChevronLeft, ChevronRight } from 'lucide-react';
 import EmptyState from '../common/EmptyState';
 import { useHospital } from '../../context/HospitalContext';
@@ -19,6 +19,7 @@ export default function DataTable({
   initialSort = { key: null, direction: 'asc' },
 }) {
   const { settings } = useHospital();
+  const shouldReduceMotion = useReducedMotion();
   const compact = settings?.appearance?.compactTables;
   const [sortConfig, setSortConfig] = useState(initialSort);
   const [rowsPerPage, setRowsPerPage] = useState(pageSize);
@@ -80,15 +81,15 @@ export default function DataTable({
   const endIdx = Math.min(safePage * activePageSize, sortedData.length);
 
   return (
-    <div className="bg-white rounded-[14px] border border-[#E5EDF1] shadow-[0_1px_2px_rgba(23,43,58,0.03)] overflow-hidden">
+    <div className="bg-white rounded-[12px] border border-[#E5EDF1] shadow-[0_1px_2px_rgba(23,43,58,0.03)] overflow-hidden">
       <div className="overflow-x-auto">
         <table className="w-full text-left border-collapse">
           <thead>
-            <tr className="border-b border-[#E5EDF1] bg-[#F7F9FB]">
+            <tr className="border-b border-[#E5EDF1] bg-[#F7F9FA]">
               {columns.map((col) => (
                 <th
                   key={col.key}
-                  className={`px-4 ${compact ? 'py-2.5' : 'py-3'} text-[11px] font-semibold uppercase tracking-[0.05em] text-[#64748B] whitespace-nowrap ${
+                  className={`px-4 ${compact ? 'py-2' : 'py-2.5'} text-[11px] font-semibold uppercase tracking-[0.05em] text-[#64748B] whitespace-nowrap ${
                     col.align === 'right' ? 'text-right' : ''
                   } ${col.sortable ? 'cursor-pointer select-none hover:text-[#172B3A]' : ''}`}
                   onClick={() => col.sortable && handleSort(col.key)}
@@ -117,13 +118,17 @@ export default function DataTable({
               ))}
             </tr>
           </thead>
-          <tbody className="divide-y divide-[#F1F6F9]">
+          <tbody className="divide-y divide-[#F1F5F7]">
             {paginatedData.map((row, idx) => (
               <motion.tr
                 key={row.id || idx}
-                initial={{ opacity: 0, y: 4 }}
+                initial={shouldReduceMotion ? false : { opacity: 0, y: 3 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.16, delay: Math.min(idx * 0.02, 0.16), ease: EASE_OUT }}
+                transition={
+                  shouldReduceMotion
+                    ? { duration: 0 }
+                    : { duration: 0.15, delay: Math.min(idx * 0.015, 0.12), ease: EASE_OUT }
+                }
                 tabIndex={onRowClick ? 0 : undefined}
                 onKeyDown={(e) => {
                   if (onRowClick && (e.key === 'Enter' || e.key === ' ')) {
@@ -132,7 +137,7 @@ export default function DataTable({
                   }
                 }}
                 onClick={() => onRowClick?.(row)}
-                className={`transition-colors duration-150 hover:bg-[#F4F8FA] ${
+                className={`transition-colors duration-150 hover:bg-[#FAFBFC] ${
                   onRowClick ? 'cursor-pointer focus-visible:bg-[#F0FDFA]' : ''
                 }`}
               >
@@ -153,7 +158,7 @@ export default function DataTable({
       </div>
 
       {(sortedData.length > activePageSize || (showPageSizeSelector && sortedData.length > 5)) && (
-        <div className="px-4 py-3 border-t border-[#E5EDF1] bg-[#F7F9FB] flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#64748B]">
+        <div className="px-4 py-2.5 border-t border-[#E5EDF1] bg-[#F7F9FA] flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#64748B]">
           <div className="flex items-center gap-3 flex-wrap">
             <span>
               Showing <strong className="text-[#172B3A]">{startIdx}</strong> to{' '}

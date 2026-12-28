@@ -53,14 +53,31 @@ export default function LoginPage() {
   const { loginWithCredentials } = useUser();
   const { settings, addToast } = useHospital();
 
-  const [email, setEmail] = useState('admin@mednexus.demo');
-  const [password, setPassword] = useState('Demo@123');
+  const requestedRole = new URLSearchParams(location.search).get('role');
+  const initialAccount =
+    DEMO_ACCOUNTS.find((acc) => acc.role === requestedRole) || DEMO_ACCOUNTS[0];
+
+  const [email, setEmail] = useState(initialAccount.email);
+  const [password, setPassword] = useState(initialAccount.password);
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
-  const [selectedQuickRole, setSelectedQuickRole] = useState('admin');
+  const [selectedQuickRole, setSelectedQuickRole] = useState(initialAccount.role);
   const [errorMsg, setErrorMsg] = useState('');
   const [hintMsg, setHintMsg] = useState('');
   const [submitting, setSubmitting] = useState(false);
+
+  React.useEffect(() => {
+    const roleParam = new URLSearchParams(location.search).get('role');
+    if (!roleParam) return;
+    const matched = DEMO_ACCOUNTS.find((acc) => acc.role === roleParam);
+    if (matched) {
+      setSelectedQuickRole(matched.role);
+      setEmail(matched.email);
+      setPassword(matched.password);
+      setErrorMsg('');
+      setHintMsg('');
+    }
+  }, [location.search]);
 
   const handleSelectQuickRole = (account) => {
     setSelectedQuickRole(account.role);

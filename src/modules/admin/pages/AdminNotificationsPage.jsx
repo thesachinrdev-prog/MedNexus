@@ -11,6 +11,7 @@ import {
   FlaskConical,
   ReceiptIndianRupee,
   Trash2,
+  ShieldAlert,
 } from 'lucide-react';
 import { useHospital } from '../../../context/HospitalContext';
 import PageHeader from '../../../components/common/PageHeader';
@@ -31,6 +32,7 @@ export default function AdminNotificationsPage() {
   const navigate = useNavigate();
   const {
     notifications,
+    clinicalAlerts = [],
     readNotifications,
     markNotificationRead,
     markAllNotificationsRead,
@@ -38,6 +40,11 @@ export default function AdminNotificationsPage() {
     createAnnouncement,
     dismissAnnouncement,
   } = useHospital();
+
+  const unresolvedClinicalCount = useMemo(
+    () => clinicalAlerts.filter((a) => a.status !== 'RESOLVED').length,
+    [clinicalAlerts]
+  );
 
   const [filter, setFilter] = useState('all');
   const [composeOpen, setComposeOpen] = useState(false);
@@ -81,6 +88,14 @@ export default function AdminNotificationsPage() {
         subtitle="Hospital-wide operational alerts, pharmacy restock warnings, outstanding receivables, and leadership broadcasts."
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            <Button
+              size="sm"
+              variant="secondary"
+              icon={ShieldAlert}
+              onClick={() => navigate('/admin/clinical-alerts')}
+            >
+              Critical Care Alerts ({unresolvedClinicalCount})
+            </Button>
             <Button size="sm" variant="secondary" icon={CheckCheck} onClick={markAllNotificationsRead}>
               Mark All Read
             </Button>
@@ -132,7 +147,7 @@ export default function AdminNotificationsPage() {
                           <div
                             className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 ${
                               alert.severity === 'warning'
-                                ? 'bg-[#FFFBEB] text-[#E5A23C] border-[#FDE68A]'
+                                ? 'bg-[#FFFBEB] text-[#E5A329] border-[#FDE68A]'
                                 : 'bg-[#F0FDFA] text-[#147F80] border-[#CCFBF1]'
                             }`}
                           >
@@ -201,7 +216,7 @@ export default function AdminNotificationsPage() {
                     <button
                       type="button"
                       onClick={() => dismissAnnouncement(ann.id)}
-                      className="p-1 rounded text-[#64748B] hover:text-[#DC5555]"
+                      className="p-1 rounded text-[#64748B] hover:text-[#DC5353]"
                       title="Archive announcement"
                     >
                       <Trash2 className="w-3.5 h-3.5" />

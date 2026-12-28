@@ -1,4 +1,5 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import dayjs from 'dayjs';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
@@ -39,8 +40,14 @@ export default function ReceptionistBillingPage() {
   } = useHospital();
 
   const today = dayjs().format('YYYY-MM-DD');
+  const [searchParams] = useSearchParams();
+  const requestedStatus = searchParams.get('status');
   const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState('All');
+  const [statusFilter, setStatusFilter] = useState(requestedStatus || 'All');
+
+  useEffect(() => {
+    setStatusFilter(requestedStatus || 'All');
+  }, [requestedStatus]);
 
   // Standard itemized modal
   const [invoiceModalOpen, setInvoiceModalOpen] = useState(false);

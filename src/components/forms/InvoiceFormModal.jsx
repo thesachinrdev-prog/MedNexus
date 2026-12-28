@@ -4,6 +4,7 @@ import dayjs from 'dayjs';
 import { Plus, Trash2 } from 'lucide-react';
 import Modal from '../common/Modal';
 import { useHospital } from '../../context/HospitalContext';
+import { useFinance } from '../../hooks/useFinance';
 import { calculateInvoiceTotals, formatINR } from '../../utils/formatters';
 
 const SERVICE_CATEGORIES = [
@@ -18,7 +19,8 @@ const SERVICE_CATEGORIES = [
 const PAYMENT_METHODS = ['UPI', 'Card', 'Cash', 'Bank Transfer'];
 
 export default function InvoiceFormModal({ isOpen, onClose, initialData = null }) {
-  const { patients, departments, settings, createInvoice, updateInvoice } = useHospital();
+  const { patients, departments, settings } = useHospital();
+  const { createInvoice, updateInvoice } = useFinance();
   const isEditing = Boolean(initialData?.id);
 
   const {

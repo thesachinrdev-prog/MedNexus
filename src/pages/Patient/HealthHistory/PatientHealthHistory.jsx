@@ -9,7 +9,7 @@ import {
   CartesianGrid,
   Tooltip,
 } from 'recharts';
-import { Activity, Plus } from 'lucide-react';
+import { Activity, Plus, Info } from 'lucide-react';
 import { useHospital } from '../../../context/HospitalContext';
 import { useUser } from '../../../context/UserContext';
 import PageHeader from '../../../components/common/PageHeader';
@@ -36,10 +36,12 @@ const HEALTH_METRICS = [
 ];
 
 const TIME_RANGES = [
-  { id: '30d', label: '30D', days: 30 },
-  { id: '90d', label: '90D', days: 90 },
-  { id: '6m', label: '6M', days: 180 },
+  { id: 'daily', label: 'Daily', days: 1 },
+  { id: '7d', label: 'Weekly', days: 7 },
+  { id: '30d', label: 'Monthly', days: 30 },
+  { id: '1y', label: 'Yearly', days: 365 },
   { id: 'all', label: 'All', days: null },
+  { id: 'custom', label: 'Custom', days: null },
 ];
 
 function MeasurementTooltip({ active, payload, metricId }) {
@@ -71,6 +73,8 @@ export default function PatientHealthHistory() {
 
   const [metricId, setMetricId] = useState('bloodPressure');
   const [rangeId, setRangeId] = useState('all');
+  const [customStart, setCustomStart] = useState('');
+  const [customEnd, setCustomEnd] = useState('');
   const [logOpen, setLogOpen] = useState(false);
   const [logForm, setLogForm] = useState({
     date: dayjs().format('YYYY-MM-DD'),
@@ -92,6 +96,11 @@ export default function PatientHealthHistory() {
     return healthMeasurements
       .filter((m) => m.patientId === patient.id)
       .filter((m) => {
+        if (rangeId === 'custom') {
+          if (customStart && m.date < customStart) return false;
+          if (customEnd && m.date > customEnd) return false;
+          return true;
+        }
         if (!rangeObj?.days) return true;
         return dayjs().diff(dayjs(m.date), 'day') <= rangeObj.days;
       })
@@ -100,7 +109,7 @@ export default function PatientHealthHistory() {
         ...m,
         shortDate: dayjs(m.date).format('DD MMM'),
       }));
-  }, [patient, healthMeasurements, rangeId]);
+  }, [patient, healthMeasurements, rangeId, customStart, customEnd]);
 
   const myLabParameters = useMemo(() => {
     if (!patient) return [];
@@ -258,6 +267,34 @@ export default function PatientHealthHistory() {
             );
           })}
         </div>
+      </div>
+
+      {rangeId === 'custom' && (
+        <div className="bg-white border border-[#E5EDF1] rounded-[12px] px-4 py-3 flex flex-wrap items-center gap-3 text-xs">
+          <span className="font-medium text-[#64748B]">Custom Window:</span>
+          <input
+            type="date"
+            aria-label="Analytics start date"
+            value={customStart}
+            onChange={(e) => setCustomStart(e.target.value)}
+            className="h-8 px-2.5 rounded-lg border border-[#E5EDF1] bg-[#F7F9FA] text-[#172B3A]"
+          />
+          <span className="text-[#64748B]">to</span>
+          <input
+            type="date"
+            aria-label="Analytics end date"
+            value={customEnd}
+            onChange={(e) => setCustomEnd(e.target.value)}
+            className="h-8 px-2.5 rounded-lg border border-[#E5EDF1] bg-[#F7F9FA] text-[#172B3A]"
+          />
+        </div>
+      )}
+
+      <div className="flex items-start gap-2.5 px-4 py-3 rounded-[12px] bg-[#F0FDFA] border border-[#CCFBF1] text-xs text-[#172B3A]">
+        <Info className="w-4 h-4 text-[#147F80] shrink-0 mt-0.5" />
+        <p className="leading-relaxed">
+          <strong className="font-semibold">Informational Tracking Notice:</strong> Personal health analytics reflect actual recorded vitals and laboratory entries only and are provided for informational review, not as a substitute for licensed clinical diagnosis or medical advice.
+        </p>
       </div>
 
       <div className={`${CARD} p-5 sm:p-6`}>

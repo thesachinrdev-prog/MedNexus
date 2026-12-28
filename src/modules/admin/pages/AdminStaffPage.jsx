@@ -1,30 +1,36 @@
-import React, { useState, useMemo, useEffect } from 'react';
-import { useForm } from 'react-hook-form';
+import React, { useState, useMemo, useRef } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import dayjs from 'dayjs';
 import {
-  IdCard,
   Plus,
   Search,
+  X,
   Eye,
   Edit3,
   Trash2,
-  UserCheck,
-  Clock,
-  Users,
-  Stethoscope,
   Phone,
-  Mail,
+  Clock,
   Building2,
+  Download,
+  RotateCcw,
+  LayoutGrid,
+  List,
+  BarChart3,
 } from 'lucide-react';
 import { useHospital } from '../../../context/HospitalContext';
-import PageHeader from '../../../components/common/PageHeader';
 import DataTable from '../../../components/tables/DataTable';
 import Avatar from '../../../components/common/Avatar';
 import Badge from '../../../components/common/Badge';
-import Modal from '../../../components/common/Modal';
 import ConfirmDialog from '../../../components/common/ConfirmDialog';
-import Button from '../../../components/common/Button';
-import { AdminPage, MetricFilterRibbon } from '../components/AdminUI';
-import { formatDate } from '../../../utils/formatters';
+import EmptyState from '../../../components/common/EmptyState';
+import { AdminPage } from '../components/AdminUI';
+import { exportToCSV } from '../../../utils/csvExport';
+import { EASE_OUT } from '../../../utils/motion';
+
+import StaffDetailDrawer from '../components/staff/StaffDetailDrawer';
+import StaffFormModal from '../components/staff/StaffFormModal';
+import StaffWorkforceTab from '../components/staff/StaffWorkforceTab';
+import StaffShiftTimelineRail from '../components/staff/StaffShiftTimelineRail';
 
 const STAFF_ROLES = [
   'Head Nurse',
@@ -41,25 +47,78 @@ const STAFF_ROLES = [
 
 const STAFF_STATUSES = ['On Duty', 'In Shift', 'Available', 'On Leave'];
 
-export default function AdminStaffPage() {
-  const { staff, departments, addStaff, updateStaff, deleteStaff } = useHospital();
+const ROLE_FAMILIES = [
+  { id: 'All', label: 'All Units' },
+  { id: 'Nursing', label: 'Nursing Teams' },
+  { id: 'Diagnostics', label: 'Diagnostics & Lab' },
+  { id: 'Pharmacy', label: 'Pharmacy' },
+  { id: 'FrontDesk', label: 'Front Desk & Billing' },
+  { id: 'Technical', label: 'OT & Biomedical' },
+];
 
+function getRoleFamily(role = '') {
+  const r = String(role).toLowerCase();
+  if (r.includes('nurse')) return 'Nursing';
+  if (r.includes('lab') || r.includes('radiology')) return 'Diagnostics';
+  if (r.includes('pharmacist')) return 'Pharmacy';
+  if (r.includes('reception') || r.includes('billing')) return 'FrontDesk';
+  return 'Technical';
+}
+
+function getRoleBadgeStyle(role = '') {
+  const fam = getRoleFamily(role);
+  if (fam === 'Nursing') return 'bg-[#F0FDFA] border-[#CCFBF1] text-[#0F766E]';
+  if (fam === 'Diagnostics') return 'bg-[#EFF6FF] border-[#BFDBFE] text-[#1D4ED8]';
+  if (fam === 'Pharmacy') return 'bg-[#ECFDF5] border-[#A7F3D0] text-[#15803D]';
+  if (fam === 'FrontDesk') return 'bg-[#FFFBEB] border-[#FDE68A] text-[#B45309]';
+  return 'bg-[#F8FAFC] border-[#E5EDF1] text-[#334758]';
+}
+
+export default function AdminStaffPage() {
+  const shouldReduceMotion = useReducedMotion();
+  const searchInputRef = useRef(null);
+
+  const {
+    staff,
+    departments,
+    patients = [],
+    pharmacyTransactions = [],
+    activities = [],
+    addStaff,
+    updateStaff,
+    deleteStaff,
+    addToast,
+  } = useHospital();
+
+  const [activeView, setActiveView] = useState('units');
   const [search, setSearch] = useState('');
   const [deptFilter, setDeptFilter] = useState('All');
+  const [roleFamily, setRoleFamily] = useState('All');
   const [roleFilter, setRoleFilter] = useState('All');
   const [statusFilter, setStatusFilter] = useState('All');
 
   const [formOpen, setFormOpen] = useState(false);
   const [editingStaff, setEditingStaff] = useState(null);
-  const [viewStaff, setViewStaff] = useState(null);
+  const [viewStaffId, setViewStaffId] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
 
   const summary = useMemo(() => {
     const total = staff.length;
-    const onDuty = staff.filter((s) => s.status === 'On Duty' || s.status === 'In Shift').length;
-    const nursing = staff.filter((s) => s.role.toLowerCase().includes('nurse')).length;
+    const onDuty = staff.filter((s) => s.status === 'On Duty').length;
+    const inShift = staff.filter((s) => s.status === 'In Shift').length;
+    const available = staff.filter((s) => s.status === 'Available').length;
     const onLeave = staff.filter((s) => s.status === 'On Leave').length;
-    return { total, onDuty, nursing, onLeave };
+    const departmentsCount = new Set(staff.map((s) => s.department).filter(Boolean)).size;
+
+    return {
+      total,
+      onDuty,
+      inShift,
+      available,
+      onLeave,
+      onDutyAndShift: onDuty + inShift,
+      departmentsCount,
+    };
   }, [staff]);
 
   const filteredStaff = useMemo(() => {
@@ -71,43 +130,64 @@ export default function AdminStaffPage() {
         s.id.toLowerCase().includes(q) ||
         (s.employeeCode || '').toLowerCase().includes(q) ||
         s.designation.toLowerCase().includes(q) ||
-        s.department.toLowerCase().includes(q);
+        s.department.toLowerCase().includes(q) ||
+        (s.phone || '').toLowerCase().includes(q);
       const matchesDept = deptFilter === 'All' || s.department === deptFilter;
+      const matchesFamily = roleFamily === 'All' || getRoleFamily(s.role) === roleFamily;
       const matchesRole = roleFilter === 'All' || s.role === roleFilter;
       const matchesStatus = statusFilter === 'All' || s.status === statusFilter;
-      return matchesSearch && matchesDept && matchesRole && matchesStatus;
+      return matchesSearch && matchesDept && matchesFamily && matchesRole && matchesStatus;
     });
-  }, [staff, search, deptFilter, roleFilter, statusFilter]);
+  }, [staff, search, deptFilter, roleFamily, roleFilter, statusFilter]);
 
-  const {
-    register,
-    handleSubmit,
-    reset,
-    formState: { errors },
-  } = useForm();
+  const staffByDepartment = useMemo(() => {
+    const map = {};
+    filteredStaff.forEach((m) => {
+      const dept = m.department || 'General Medicine';
+      if (!map[dept]) map[dept] = [];
+      map[dept].push(m);
+    });
+    return Object.entries(map).sort((a, b) => b[1].length - a[1].length);
+  }, [filteredStaff]);
 
-  useEffect(() => {
-    if (formOpen) {
-      if (editingStaff) {
-        reset({ ...editingStaff });
-      } else {
-        reset({
-          name: '',
-          designation: '',
-          department: departments[0]?.name || 'General Medicine',
-          role: 'Staff Nurse',
-          shift: 'Day (08:00 AM – 04:00 PM)',
-          phone: '',
-          email: '',
-          status: 'On Duty',
-        });
-      }
-    }
-  }, [formOpen, editingStaff, departments, reset]);
+  const hasFilters =
+    Boolean(search) ||
+    deptFilter !== 'All' ||
+    roleFamily !== 'All' ||
+    roleFilter !== 'All' ||
+    statusFilter !== 'All';
 
-  const onSubmit = (values) => {
-    if (editingStaff) {
-      updateStaff(editingStaff.id, values);
+  const resetFilters = () => {
+    setSearch('');
+    setDeptFilter('All');
+    setRoleFamily('All');
+    setRoleFilter('All');
+    setStatusFilter('All');
+  };
+
+  const handleExportCSV = () => {
+    exportToCSV(
+      `mednexus-staff-directory-${dayjs().format('YYYY-MM-DD')}`,
+      [
+        { label: 'Staff ID', accessor: 'id' },
+        { label: 'Employee Code', accessor: 'employeeCode' },
+        { label: 'Full Name', accessor: 'name' },
+        { label: 'Designation', accessor: 'designation' },
+        { label: 'Role', accessor: 'role' },
+        { label: 'Department', accessor: 'department' },
+        { label: 'Shift', accessor: 'shift' },
+        { label: 'Phone', accessor: 'phone' },
+        { label: 'Email', accessor: 'email' },
+        { label: 'Status', accessor: 'status' },
+      ],
+      filteredStaff
+    );
+    addToast(`Exported ${filteredStaff.length} staff records to CSV.`, 'success', 'CSV Exported');
+  };
+
+  const handleSaveStaff = (values, editId) => {
+    if (editId) {
+      updateStaff(editId, values);
     } else {
       addStaff(values);
     }
@@ -120,52 +200,109 @@ export default function AdminStaffPage() {
     updateStaff(member.id, { status: STAFF_STATUSES[nextIdx] });
   };
 
+  const viewStaff = useMemo(
+    () => staff.find((s) => s.id === viewStaffId) || null,
+    [staff, viewStaffId]
+  );
+
+  const viewStaffContext = useMemo(() => {
+    if (!viewStaff) return { assignedCount: 0, recentRecords: [] };
+    const assignedCount = patients.filter((p) => p.assignedNurseId === viewStaff.id).length;
+    const shortName = viewStaff.name.replace(/^Sr\.\s+/i, '').toLowerCase();
+
+    const txRecords = pharmacyTransactions
+      .filter((t) => String(t.handledBy || '').toLowerCase().includes(shortName.split(' ')[0]))
+      .slice(0, 3)
+      .map((t) => ({
+        id: `tx-${t.id}`,
+        title: `${t.type}: ${t.medicineName}`,
+        subtitle: `${t.party} · Qty ${t.quantity}`,
+        meta: t.date,
+      }));
+
+    const actRecords = activities
+      .filter((a) => String(a.detail || '').toLowerCase().includes(shortName.split(' ')[0]))
+      .slice(0, 3)
+      .map((a) => ({
+        id: `act-${a.id}`,
+        title: a.title,
+        subtitle: a.detail,
+        meta: a.timestamp || 'Recent',
+      }));
+
+    return {
+      assignedCount,
+      recentRecords: [...txRecords, ...actRecords].slice(0, 4),
+    };
+  }, [viewStaff, patients, pharmacyTransactions, activities]);
+
   const columns = [
     {
+      key: 'name',
+      label: 'Employee',
+      sortable: true,
+      render: (r) => (
+        <div className="flex items-center gap-3 min-w-[215px]">
+          <Avatar name={r.name} src={r.photo} size="sm" />
+          <div className="min-w-0">
+            <p className="text-[13px] font-semibold text-[#172B3A] truncate">{r.name}</p>
+            <p className="text-[11px] text-[#64748B] truncate">{r.designation}</p>
+          </div>
+        </div>
+      ),
+    },
+    {
       key: 'id',
-      label: 'Employee ID',
+      label: 'ID & Code',
       sortable: true,
       render: (r) => (
         <div>
-          <span className="font-mono text-xs font-semibold text-[#172B3A]">{r.id}</span>
+          <span className="font-mono text-[11.5px] font-semibold text-[#147F80]">{r.id}</span>
           <p className="text-[10.5px] font-mono text-[#64748B]">{r.employeeCode}</p>
         </div>
       ),
     },
     {
-      key: 'name',
-      label: 'Staff Member',
-      sortable: true,
-      render: (r) => (
-        <div className="flex items-center gap-2.5 min-w-[200px]">
-          <Avatar name={r.name} size="sm" />
-          <div>
-            <p className="text-xs font-semibold text-[#172B3A]">{r.name}</p>
-            <p className="text-[11px] text-[#64748B]">{r.designation}</p>
-          </div>
-        </div>
-      ),
-    },
-    { key: 'department', label: 'Department', sortable: true, render: (r) => <span className="text-xs font-medium text-[#172B3A]">{r.department}</span> },
-    {
       key: 'role',
       label: 'Role',
       sortable: true,
       render: (r) => (
-        <span className="px-2 py-0.5 rounded-md bg-[#F1F6F9] border border-[#E5EDF1] text-[11px] font-medium text-[#172B3A]">
+        <span
+          className={`inline-flex items-center px-2 py-0.5 rounded-md border text-[11px] font-semibold whitespace-nowrap ${getRoleBadgeStyle(
+            r.role
+          )}`}
+        >
           {r.role}
         </span>
       ),
     },
-    { key: 'shift', label: 'Shift Roster', render: (r) => <span className="text-xs text-[#64748B] whitespace-nowrap">{r.shift}</span> },
+    { key: 'department', label: 'Department', sortable: true },
+    {
+      key: 'phone',
+      label: 'Contact',
+      render: (r) => (
+        <span className="text-xs text-[#64748B] tabular-nums whitespace-nowrap">{r.phone}</span>
+      ),
+    },
+    {
+      key: 'shift',
+      label: 'Shift Window',
+      render: (r) => <span className="text-xs text-[#64748B] whitespace-nowrap">{r.shift}</span>,
+    },
     {
       key: 'status',
-      label: 'Availability',
+      label: 'Status',
       sortable: true,
       render: (r) => (
-        <button type="button" onClick={() => cycleAvailability(r)} title="Click to cycle status">
-          <Badge status={r.status} />
-        </button>
+        <div onClick={(e) => e.stopPropagation()}>
+          <button
+            type="button"
+            onClick={() => cycleAvailability(r)}
+            title="Click to cycle status"
+          >
+            <Badge status={r.status} />
+          </button>
+        </div>
       ),
     },
     {
@@ -173,12 +310,12 @@ export default function AdminStaffPage() {
       label: 'Actions',
       align: 'right',
       render: (r) => (
-        <div className="flex items-center justify-end gap-1">
+        <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
           <button
             type="button"
-            onClick={() => setViewStaff(r)}
+            onClick={() => setViewStaffId(r.id)}
             className="p-1.5 rounded-lg text-[#64748B] hover:text-[#147F80] hover:bg-[#F0FDFA]"
-            title="View Profile"
+            title="Inspect Profile Drawer"
           >
             <Eye className="w-4 h-4" />
           </button>
@@ -196,7 +333,7 @@ export default function AdminStaffPage() {
           <button
             type="button"
             onClick={() => setDeleteTarget(r)}
-            className="p-1.5 rounded-lg text-[#64748B] hover:text-[#DC5555] hover:bg-[#FEF2F2]"
+            className="p-1.5 rounded-lg text-[#64748B] hover:text-[#DC5353] hover:bg-[#FEF2F2]"
             title="Remove Staff"
           >
             <Trash2 className="w-4 h-4" />
@@ -206,256 +343,445 @@ export default function AdminStaffPage() {
     },
   ];
 
+  const coverageSegments = [
+    { id: 'On Duty', label: 'On Duty', count: summary.onDuty, color: '#16A37A' },
+    { id: 'In Shift', label: 'In Shift', count: summary.inShift, color: '#147F80' },
+    { id: 'Available', label: 'Available', count: summary.available, color: '#4285C5' },
+    { id: 'On Leave', label: 'On Leave', count: summary.onLeave, color: '#D97706' },
+  ];
+
   return (
     <AdminPage>
-      <PageHeader
-        title="Staff & Workforce Directory"
-        subtitle="Manage hospital nursing teams, allied diagnostics technicians, pharmacists, and front-desk personnel."
-        actions={
-          <Button
-            size="sm"
-            icon={Plus}
-            onClick={() => {
-              setEditingStaff(null);
-              setFormOpen(true);
-            }}
-          >
-            Add Staff Member
-          </Button>
-        }
-      />
+      {/* 1. Open Editorial Workforce Operations Header */}
+      <header className="space-y-4">
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+          <div className="min-w-0 space-y-1">
+            <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.11em] text-[#147F80]">
+              <span>MedNexus Operations</span>
+              <span className="text-[#CBD5E1]">/</span>
+              <span className="text-[#64748B]">Hospital Workforce &amp; Shifts</span>
+            </div>
+            <h1 className="font-display text-[30px] sm:text-[34px] font-bold tracking-[-0.032em] leading-[1.1] text-[#172B3A]">
+              Staff Management
+            </h1>
+            <p className="text-[14px] text-[#64748B] max-w-2xl leading-relaxed">
+              Department unit deployment, 24-hour shift roster windows, nursing supervision, and allied healthcare personnel.
+            </p>
+          </div>
 
-      {/* Interactive Shift Coverage Strip */}
-      <MetricFilterRibbon
-        activeId={statusFilter}
-        onSelect={(val) => setStatusFilter(val)}
-        items={[
-          { id: 'All', label: 'Total Workforce', value: summary.total, meta: `${summary.nursing} nursing` },
-          { id: 'On Duty', label: 'On Duty', value: staff.filter((s) => s.status === 'On Duty').length, meta: 'active shift', tone: 'success' },
-          { id: 'In Shift', label: 'In Critical Shift', value: staff.filter((s) => s.status === 'In Shift').length, meta: 'ICU / OT' },
-          { id: 'On Leave', label: 'On Leave', value: summary.onLeave, meta: 'backup covered', tone: summary.onLeave > 0 ? 'warning' : 'success' },
-        ]}
-      />
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={handleExportCSV}
+              className="h-9 inline-flex items-center gap-1.5 px-3 rounded-lg bg-white hover:bg-[#FAFCFD] border border-[#E5EDF1] text-xs font-medium text-[#172B3A] transition-colors"
+            >
+              <Download className="w-3.5 h-3.5 text-[#64748B]" />
+              <span>Export Roster</span>
+            </button>
 
-      {/* Filters */}
-      <div className="bg-white rounded-[14px] border border-[#E5EDF1] p-4 shadow-card flex flex-col lg:flex-row lg:items-center gap-3">
-        <div className="relative flex-1">
-          <Search className="w-4 h-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by employee name, ID, designation, or department..."
-            className="w-full pl-9 pr-3 py-2 text-xs bg-[#F8FAFC] border border-[#E5EDF1] rounded-lg text-[#172B3A] focus:bg-white focus:outline-none focus:border-[#147F80]"
-          />
+            <button
+              type="button"
+              onClick={() => {
+                setEditingStaff(null);
+                setFormOpen(true);
+              }}
+              className="h-9 inline-flex items-center gap-1.5 px-4 rounded-lg bg-[#147F80] hover:bg-[#0F6B6C] active:scale-[0.99] text-xs font-semibold text-white shadow-[0_2px_6px_rgba(20,127,128,0.25)] transition-all"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Add Staff Member</span>
+            </button>
+          </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <select
-            value={deptFilter}
-            onChange={(e) => setDeptFilter(e.target.value)}
-            className="px-3 py-2 text-xs font-medium border border-[#E5EDF1] rounded-lg bg-white text-[#172B3A]"
-          >
-            <option value="All">All Departments</option>
-            {departments.map((d) => (
-              <option key={d.id} value={d.name}>{d.name}</option>
-            ))}
-          </select>
-          <select
-            value={roleFilter}
-            onChange={(e) => setRoleFilter(e.target.value)}
-            className="px-3 py-2 text-xs font-medium border border-[#E5EDF1] rounded-lg bg-white text-[#172B3A]"
-          >
-            <option value="All">All Roles</option>
-            {STAFF_ROLES.map((r) => (
-              <option key={r} value={r}>{r}</option>
-            ))}
-          </select>
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="px-3 py-2 text-xs font-medium border border-[#E5EDF1] rounded-lg bg-white text-[#172B3A]"
-          >
-            <option value="All">All Statuses</option>
-            {STAFF_STATUSES.map((s) => (
-              <option key={s} value={s}>{s}</option>
-            ))}
-          </select>
+
+        {/* 2. Proportional Workforce Coverage & Role-Family Band (Distinct from KPI Boxes) */}
+        <div className="bg-white rounded-xl border border-[#E5EDF1] p-4 sm:p-5 space-y-4">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+              <span className="text-[22px] font-semibold tracking-[-0.025em] text-[#172B3A] tabular-nums">
+                {summary.total}{' '}
+                <span className="text-xs font-medium text-[#64748B]">Personnel</span>
+              </span>
+              <span className="text-[#CBD5E1]">&middot;</span>
+              <span className="text-xs text-[#64748B]">
+                <strong className="text-[#16A37A] tabular-nums">{summary.onDutyAndShift}</strong> on active shift
+              </span>
+              <span className="text-[#CBD5E1]">&middot;</span>
+              <span className="text-xs text-[#64748B]">
+                <strong className="text-[#172B3A] tabular-nums">{summary.departmentsCount}</strong> units covered
+              </span>
+            </div>
+
+            {/* Interactive Status Legend Segments */}
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              {coverageSegments.map((seg) => {
+                const active = statusFilter === seg.id;
+                return (
+                  <button
+                    key={seg.id}
+                    type="button"
+                    onClick={() => setStatusFilter(active ? 'All' : seg.id)}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border transition-colors ${
+                      active
+                        ? 'bg-[#172B3A] border-[#172B3A] text-white font-semibold'
+                        : 'bg-[#FAFBFC] border-[#E5EDF1] text-[#172B3A] hover:border-[#CBD5E1]'
+                    }`}
+                  >
+                    <span
+                      className="w-2 h-2 rounded-full shrink-0"
+                      style={{ backgroundColor: seg.color }}
+                    />
+                    <span>{seg.label}</span>
+                    <span className={`font-mono text-[11px] tabular-nums ${active ? 'text-[#5EEAD4]' : 'text-[#64748B]'}`}>
+                      {seg.count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Stacked Workforce Status Ratio Bar */}
+          <div className="h-2.5 w-full rounded-full overflow-hidden flex bg-[#F1F5F7]">
+            {coverageSegments.map((seg) => {
+              const pct = summary.total ? (seg.count / summary.total) * 100 : 0;
+              return (
+                <button
+                  key={seg.id}
+                  type="button"
+                  onClick={() => setStatusFilter(statusFilter === seg.id ? 'All' : seg.id)}
+                  title={`${seg.label}: ${seg.count}`}
+                  style={{ width: `${pct}%`, backgroundColor: seg.color }}
+                  className="h-full transition-opacity hover:opacity-85"
+                />
+              );
+            })}
+          </div>
+
+          {/* Role Family Filter Rail + Operational View Switcher */}
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pt-2 border-t border-[#F1F5F7]">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {ROLE_FAMILIES.map((fam) => {
+                const active = roleFamily === fam.id;
+                return (
+                  <button
+                    key={fam.id}
+                    type="button"
+                    onClick={() => {
+                      setRoleFamily(fam.id);
+                      setRoleFilter('All');
+                    }}
+                    className={`h-7 px-2.5 rounded-md text-[11.5px] font-medium transition-colors ${
+                      active
+                        ? 'bg-[#147F80] text-white font-semibold'
+                        : 'text-[#64748B] hover:text-[#172B3A] hover:bg-[#F7F9FA]'
+                    }`}
+                  >
+                    {fam.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="inline-flex items-center rounded-lg border border-[#E5EDF1] bg-[#FAFBFC] p-0.5 text-xs shrink-0 self-start lg:self-auto">
+              <button
+                type="button"
+                onClick={() => setActiveView('units')}
+                className={`px-2.5 py-1 rounded-md font-medium inline-flex items-center gap-1.5 transition-colors ${
+                  activeView === 'units'
+                    ? 'bg-white text-[#172B3A] shadow-sm font-semibold'
+                    : 'text-[#64748B] hover:text-[#172B3A]'
+                }`}
+              >
+                <LayoutGrid className="w-3.5 h-3.5 text-[#147F80]" />
+                Unit Deployment
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveView('table')}
+                className={`px-2.5 py-1 rounded-md font-medium inline-flex items-center gap-1.5 transition-colors ${
+                  activeView === 'table'
+                    ? 'bg-white text-[#172B3A] shadow-sm font-semibold'
+                    : 'text-[#64748B] hover:text-[#172B3A]'
+                }`}
+              >
+                <List className="w-3.5 h-3.5 text-[#147F80]" />
+                Roster Table
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveView('analytics')}
+                className={`px-2.5 py-1 rounded-md font-medium inline-flex items-center gap-1.5 transition-colors ${
+                  activeView === 'analytics'
+                    ? 'bg-white text-[#172B3A] shadow-sm font-semibold'
+                    : 'text-[#64748B] hover:text-[#172B3A]'
+                }`}
+              >
+                <BarChart3 className="w-3.5 h-3.5 text-[#147F80]" />
+                Shift Analytics
+              </button>
+            </div>
+          </div>
         </div>
-      </div>
+      </header>
 
-      {/* Desktop Table */}
-      <div className="hidden md:block">
-        <DataTable
-          columns={columns}
-          data={filteredStaff}
-          pageSize={8}
-          emptyTitle="No matching staff members"
-          emptyDescription="Try adjusting your department, role, or availability filter."
-        />
-      </div>
+      {/* 3. Workspace Views */}
+      <AnimatePresence mode="wait">
+        <motion.div
+          key={activeView}
+          initial={shouldReduceMotion ? false : { opacity: 0, y: 5 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={shouldReduceMotion ? undefined : { opacity: 0, y: -4 }}
+          transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.16, ease: EASE_OUT }}
+        >
+          {activeView === 'analytics' ? (
+            <StaffWorkforceTab
+              staff={staff}
+              departments={departments}
+              onSelectStaff={(m) => setViewStaffId(m.id)}
+            />
+          ) : (
+            <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+              {/* Left 8 Cols: Search Bar + Unit Deployment Board OR Roster Table */}
+              <div className="xl:col-span-8 space-y-4 min-w-0">
+                <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
+                  <div className="relative flex-1 min-w-[200px]">
+                    <Search className="w-3.5 h-3.5 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      ref={searchInputRef}
+                      type="text"
+                      value={search}
+                      onChange={(e) => setSearch(e.target.value)}
+                      placeholder="Search name, code (MN-NR-104), designation, or department..."
+                      className="w-full h-9 pl-8 pr-7 text-xs bg-white border border-[#E5EDF1] hover:border-[#CBD5E1] rounded-lg text-[#172B3A] focus:outline-none focus:border-[#147F80] focus:ring-2 focus:ring-[#147F80]/15 placeholder:text-[#94A3B8]"
+                    />
+                    {search && (
+                      <button
+                        type="button"
+                        onClick={() => setSearch('')}
+                        aria-label="Clear search"
+                        className="p-0.5 text-[#94A3B8] hover:text-[#172B3A] absolute right-2 top-1/2 -translate-y-1/2"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
 
-      {/* Mobile Cards */}
-      <div className="md:hidden grid grid-cols-1 gap-3">
-        {filteredStaff.map((member) => (
-          <div key={member.id} className="bg-white rounded-[14px] border border-[#E5EDF1] p-4 shadow-card space-y-3">
-            <div className="flex items-start justify-between gap-2">
-              <div className="flex items-center gap-2.5">
-                <Avatar name={member.name} size="sm" />
-                <div>
-                  <p className="text-sm font-semibold text-[#172B3A]">{member.name}</p>
-                  <p className="text-xs text-[#64748B]">{member.designation}</p>
+                  <select
+                    value={deptFilter}
+                    onChange={(e) => setDeptFilter(e.target.value)}
+                    aria-label="Filter by department"
+                    className="h-9 px-3 text-xs font-medium border border-[#E5EDF1] rounded-lg bg-white text-[#172B3A]"
+                  >
+                    <option value="All">All Departments</option>
+                    {departments.map((d) => (
+                      <option key={d.id} value={d.name}>
+                        {d.name}
+                      </option>
+                    ))}
+                  </select>
+
+                  <select
+                    value={roleFilter}
+                    onChange={(e) => setRoleFilter(e.target.value)}
+                    aria-label="Filter by specific role"
+                    className="h-9 px-3 text-xs font-medium border border-[#E5EDF1] rounded-lg bg-white text-[#172B3A]"
+                  >
+                    <option value="All">All Functional Roles</option>
+                    {STAFF_ROLES.map((r) => (
+                      <option key={r} value={r}>
+                        {r}
+                      </option>
+                    ))}
+                  </select>
+
+                  {hasFilters && (
+                    <button
+                      type="button"
+                      onClick={resetFilters}
+                      className="h-9 px-3 rounded-lg bg-[#F0FDFA] border border-[#CCFBF1] text-xs font-semibold text-[#147F80] inline-flex items-center gap-1"
+                    >
+                      <RotateCcw className="w-3 h-3" />
+                      Reset
+                    </button>
+                  )}
                 </div>
-              </div>
-              <Badge status={member.status} />
-            </div>
-            <div className="grid grid-cols-2 gap-2 text-xs text-[#64748B] pt-2 border-t border-[#F1F6F9]">
-              <span>Dept: <strong className="text-[#172B3A]">{member.department}</strong></span>
-              <span>Role: <strong className="text-[#172B3A]">{member.role}</strong></span>
-              <span className="col-span-2">Shift: <strong className="text-[#172B3A]">{member.shift}</strong></span>
-            </div>
-            <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#F1F6F9]">
-              <Button size="xs" variant="secondary" onClick={() => setViewStaff(member)}>Profile</Button>
-              <Button size="xs" variant="ghost" onClick={() => { setEditingStaff(member); setFormOpen(true); }}>Edit</Button>
-            </div>
-          </div>
-        ))}
-      </div>
 
-      {/* Staff Profile Modal */}
-      <Modal
-        isOpen={Boolean(viewStaff)}
-        onClose={() => setViewStaff(null)}
-        title="Staff Profile"
-        subtitle={viewStaff ? `${viewStaff.id} · ${viewStaff.employeeCode}` : ''}
-      >
-        {viewStaff && (
-          <div className="space-y-4">
-            <div className="flex items-center gap-3 p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E5EDF1]">
-              <Avatar name={viewStaff.name} size="md" />
-              <div className="flex-1 min-w-0">
-                <h3 className="text-base font-semibold text-[#172B3A]">{viewStaff.name}</h3>
-                <p className="text-xs text-[#64748B]">{viewStaff.designation}</p>
+                {activeView === 'table' ? (
+                  <DataTable
+                    columns={columns}
+                    data={filteredStaff}
+                    pageSize={10}
+                    onRowClick={(r) => setViewStaffId(r.id)}
+                    emptyTitle="No matching staff members"
+                    emptyDescription="Adjust department, role family, or availability filter."
+                    emptyActionLabel="Add Staff Member"
+                    onEmptyAction={() => {
+                      setEditingStaff(null);
+                      setFormOpen(true);
+                    }}
+                  />
+                ) : filteredStaff.length === 0 ? (
+                  <div className="bg-white rounded-xl border border-[#E5EDF1] p-6">
+                    <EmptyState
+                      title="No matching personnel"
+                      description="Clear active filters or register a new employee."
+                      actionLabel="Reset Filters"
+                      onAction={resetFilters}
+                    />
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    {staffByDepartment.map(([deptName, members]) => {
+                      const activeCount = members.filter((m) => m.status !== 'On Leave').length;
+                      return (
+                        <section
+                          key={deptName}
+                          className="bg-white rounded-xl border border-[#E5EDF1] overflow-hidden"
+                        >
+                          {/* Unit Header */}
+                          <div className="px-4 sm:px-5 py-3 border-b border-[#E5EDF1] bg-[#FAFBFC] flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-2">
+                              <Building2 className="w-4 h-4 text-[#147F80] shrink-0" />
+                              <h2 className="text-[13.5px] font-semibold text-[#172B3A]">
+                                {deptName}
+                              </h2>
+                            </div>
+                            <div className="flex items-center gap-2 text-xs">
+                              <span className="font-mono text-[11px] font-semibold text-[#147F80] tabular-nums">
+                                {activeCount}/{members.length} Active
+                              </span>
+                            </div>
+                          </div>
+
+                          {/* Personnel Operational Strips */}
+                          <div className="divide-y divide-[#F1F5F7]">
+                            {members.map((m) => (
+                              <div
+                                key={m.id}
+                                onClick={() => setViewStaffId(m.id)}
+                                className="group px-4 sm:px-5 py-3.5 hover:bg-[#FAFCFD] transition-colors cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                              >
+                                <div className="flex items-start sm:items-center gap-3 min-w-0">
+                                  <Avatar name={m.name} src={m.photo} size="sm" />
+                                  <div className="min-w-0 space-y-0.5">
+                                    <div className="flex flex-wrap items-center gap-2">
+                                      <p className="text-[13.5px] font-semibold text-[#172B3A] group-hover:text-[#147F80] transition-colors truncate">
+                                        {m.name}
+                                      </p>
+                                      <span className="font-mono text-[10.5px] font-semibold text-[#64748B]">
+                                        {m.employeeCode || m.id}
+                                      </span>
+                                      <span
+                                        className={`px-2 py-0.2 rounded border text-[10.5px] font-semibold ${getRoleBadgeStyle(
+                                          m.role
+                                        )}`}
+                                      >
+                                        {m.role}
+                                      </span>
+                                    </div>
+                                    <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11.5px] text-[#64748B]">
+                                      <span className="truncate">{m.designation}</span>
+                                      <span className="hidden sm:inline text-[#CBD5E1]">&middot;</span>
+                                      <span className="inline-flex items-center gap-1">
+                                        <Clock className="w-3 h-3 text-[#147F80]" />
+                                        {m.shift}
+                                      </span>
+                                      <span className="hidden sm:inline text-[#CBD5E1]">&middot;</span>
+                                      <span className="inline-flex items-center gap-1 tabular-nums">
+                                        <Phone className="w-3 h-3 text-[#94A3B8]" />
+                                        {m.phone}
+                                      </span>
+                                    </div>
+                                  </div>
+                                </div>
+
+                                <div
+                                  className="flex items-center gap-2 shrink-0"
+                                  onClick={(e) => e.stopPropagation()}
+                                >
+                                  <button
+                                    type="button"
+                                    onClick={() => cycleAvailability(m)}
+                                    title="Click to cycle shift status"
+                                    className="cursor-pointer"
+                                  >
+                                    <Badge status={m.status} />
+                                  </button>
+
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setEditingStaff(m);
+                                      setFormOpen(true);
+                                    }}
+                                    className="p-1.5 rounded-lg text-[#64748B] hover:text-[#172B3A] hover:bg-[#F1F5F7]"
+                                    title="Edit Staff"
+                                  >
+                                    <Edit3 className="w-3.5 h-3.5" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setDeleteTarget(m)}
+                                    className="p-1.5 rounded-lg text-[#64748B] hover:text-[#DC5353] hover:bg-[#FEF2F2]"
+                                    title="Remove Staff"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        </section>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
-              <Badge status={viewStaff.status} />
+
+              {/* Right 4 Cols: 24h Shift Coverage Windows & Leave Watch */}
+              <div className="xl:col-span-4 min-w-0">
+                <StaffShiftTimelineRail
+                  staff={staff}
+                  onSelectStaff={(m) => setViewStaffId(m.id)}
+                  onSelectLeaveFilter={() => {
+                    setRoleFamily('All');
+                    setStatusFilter(statusFilter === 'On Leave' ? 'All' : 'On Leave');
+                  }}
+                />
+              </div>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-              <div className="p-3 rounded-xl border border-[#E5EDF1]">
-                <p className="text-[#64748B] flex items-center gap-1.5"><Building2 className="w-3.5 h-3.5 text-[#147F80]" /> Department</p>
-                <p className="font-semibold text-[#172B3A] mt-1">{viewStaff.department}</p>
-              </div>
-              <div className="p-3 rounded-xl border border-[#E5EDF1]">
-                <p className="text-[#64748B] flex items-center gap-1.5"><IdCard className="w-3.5 h-3.5 text-[#147F80]" /> Functional Role</p>
-                <p className="font-semibold text-[#172B3A] mt-1">{viewStaff.role}</p>
-              </div>
-              <div className="p-3 rounded-xl border border-[#E5EDF1]">
-                <p className="text-[#64748B] flex items-center gap-1.5"><Phone className="w-3.5 h-3.5 text-[#147F80]" /> Phone</p>
-                <p className="font-semibold text-[#172B3A] mt-1">{viewStaff.phone}</p>
-              </div>
-              <div className="p-3 rounded-xl border border-[#E5EDF1]">
-                <p className="text-[#64748B] flex items-center gap-1.5"><Mail className="w-3.5 h-3.5 text-[#147F80]" /> Email</p>
-                <p className="font-semibold text-[#172B3A] mt-1 truncate">{viewStaff.email}</p>
-              </div>
-              <div className="p-3 rounded-xl border border-[#E5EDF1]">
-                <p className="text-[#64748B] flex items-center gap-1.5"><Clock className="w-3.5 h-3.5 text-[#147F80]" /> Shift Assignment</p>
-                <p className="font-semibold text-[#172B3A] mt-1">{viewStaff.shift}</p>
-              </div>
-              <div className="p-3 rounded-xl border border-[#E5EDF1]">
-                <p className="text-[#64748B]">Date Joined</p>
-                <p className="font-semibold text-[#172B3A] mt-1">{formatDate(viewStaff.joinDate)}</p>
-              </div>
-            </div>
-          </div>
-        )}
-      </Modal>
+          )}
+        </motion.div>
+      </AnimatePresence>
+
+      {/* Staff Detail Slide-over Drawer */}
+      <StaffDetailDrawer
+        staffMember={viewStaff}
+        onClose={() => setViewStaffId(null)}
+        onStatusChange={(id, status) => updateStaff(id, { status })}
+        onEdit={(target) => {
+          setViewStaffId(null);
+          setEditingStaff(target);
+          setFormOpen(true);
+        }}
+        assignedPatientsCount={viewStaffContext.assignedCount}
+        recentRecords={viewStaffContext.recentRecords}
+      />
 
       {/* Add / Edit Staff Modal */}
-      <Modal
+      <StaffFormModal
         isOpen={formOpen}
         onClose={() => {
           setFormOpen(false);
           setEditingStaff(null);
         }}
-        title={editingStaff ? 'Edit Staff Member' : 'Add Staff Member'}
-        subtitle="Assign role, clinical department, and shift coverage."
-      >
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-            <div className="sm:col-span-2">
-              <label className="block text-xs font-medium text-[#172B3A] mb-1">Full Name *</label>
-              <input
-                {...register('name', { required: 'Name is required' })}
-                placeholder="e.g., Sr. Meera Krishnan"
-                className="w-full px-3 py-2 text-sm border border-[#E5EDF1] rounded-lg focus:outline-none focus:border-[#147F80]"
-              />
-              {errors.name && <p className="text-xs text-[#DC5555] mt-1">{errors.name.message}</p>}
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-[#172B3A] mb-1">Designation *</label>
-              <input
-                {...register('designation', { required: 'Designation required' })}
-                placeholder="e.g., Senior ICU Nurse"
-                className="w-full px-3 py-2 text-sm border border-[#E5EDF1] rounded-lg focus:outline-none focus:border-[#147F80]"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-[#172B3A] mb-1">Role</label>
-              <select
-                {...register('role')}
-                className="w-full px-3 py-2 text-sm border border-[#E5EDF1] rounded-lg bg-white"
-              >
-                {STAFF_ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-[#172B3A] mb-1">Department</label>
-              <select
-                {...register('department')}
-                className="w-full px-3 py-2 text-sm border border-[#E5EDF1] rounded-lg bg-white"
-              >
-                {departments.map((d) => <option key={d.id} value={d.name}>{d.name}</option>)}
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-[#172B3A] mb-1">Status</label>
-              <select
-                {...register('status')}
-                className="w-full px-3 py-2 text-sm border border-[#E5EDF1] rounded-lg bg-white"
-              >
-                {STAFF_STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-[#172B3A] mb-1">Phone</label>
-              <input
-                {...register('phone')}
-                placeholder="+91 98421 00000"
-                className="w-full px-3 py-2 text-sm border border-[#E5EDF1] rounded-lg focus:outline-none focus:border-[#147F80]"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-[#172B3A] mb-1">Email</label>
-              <input
-                type="email"
-                {...register('email')}
-                placeholder="name@mednexus.in"
-                className="w-full px-3 py-2 text-sm border border-[#E5EDF1] rounded-lg focus:outline-none focus:border-[#147F80]"
-              />
-            </div>
-            <div className="sm:col-span-2">
-              <label className="block text-xs font-medium text-[#172B3A] mb-1">Shift Schedule</label>
-              <input
-                {...register('shift')}
-                placeholder="Day (08:00 AM – 04:00 PM)"
-                className="w-full px-3 py-2 text-sm border border-[#E5EDF1] rounded-lg focus:outline-none focus:border-[#147F80]"
-              />
-            </div>
-          </div>
-          <div className="flex justify-end gap-2 pt-3 border-t border-[#E5EDF1]">
-            <Button variant="secondary" onClick={() => setFormOpen(false)}>Cancel</Button>
-            <Button type="submit">{editingStaff ? 'Save Changes' : 'Add Staff'}</Button>
-          </div>
-        </form>
-      </Modal>
+        initialData={editingStaff}
+        staff={staff}
+        departments={departments}
+        staffRoles={STAFF_ROLES}
+        staffStatuses={STAFF_STATUSES}
+        onSave={handleSaveStaff}
+      />
 
       <ConfirmDialog
         isOpen={Boolean(deleteTarget)}
@@ -465,7 +791,7 @@ export default function AdminStaffPage() {
           setDeleteTarget(null);
         }}
         title="Remove Staff Member"
-        message={`Remove ${deleteTarget?.name || ''} from the active employee directory?`}
+        message={`Remove ${deleteTarget?.name || ''} (${deleteTarget?.id || ''}) from the active employee directory?`}
         confirmLabel="Remove"
       />
     </AdminPage>

@@ -1,13 +1,14 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { CalendarPlus, Clock, Eye, ArrowRight, Search } from 'lucide-react';
+import dayjs from 'dayjs';
+import { CalendarPlus, Clock, Eye, ArrowRight, Search, MapPin } from 'lucide-react';
 import { useHospital } from '../../../context/HospitalContext';
 import PageHeader from '../../../components/common/PageHeader';
 import SearchInput from '../../../components/common/SearchInput';
 import Avatar from '../../../components/common/Avatar';
 import Badge from '../../../components/common/Badge';
 import Modal from '../../../components/common/Modal';
-import { HOSPITAL_SCENES } from '../../../data/mockData';
+import { HOSPITAL_SCENES, TIME_SLOTS } from '../../../data/mockData';
 import { formatINR } from '../../../utils/formatters';
 import {
   CARD,
@@ -23,12 +24,16 @@ import {
 export default function PatientFindDoctors() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { doctors, departments } = useHospital();
+  const { settings, doctors, departments, isSlotBooked } = useHospital();
 
   const [search, setSearch] = useState(location.state?.query || '');
   const [dept, setDept] = useState('All');
   const [availabilityFilter, setAvailabilityFilter] = useState('All');
+  const [feeFilter, setFeeFilter] = useState('All');
+  const [expFilter, setExpFilter] = useState('All');
   const [viewDoc, setViewDoc] = useState(null);
+
+  const tomorrowIso = useMemo(() => dayjs().add(1, 'day').format('YYYY-MM-DD'), []);
 
   useEffect(() => {
     if (location.state?.query) {
@@ -44,6 +49,18 @@ export default function PatientFindDoctors() {
       const matchAvailability =
         availabilityFilter === 'All' ||
         (availabilityFilter === 'Available' && doctor.status === 'Available');
+      const fee = Number(doctor.consultationFee) || 0;
+      const matchFee =
+        feeFilter === 'All' ||
+        (feeFilter === 'under700' && fee < 700) ||
+        (feeFilter === '700to1000' && fee >= 700 && fee <= 1000) ||
+        (feeFilter === 'above1000' && fee > 1000);
+      const exp = Number(doctor.experience) || 0;
+      const matchExp =
+        expFilter === 'All' ||
+        (expFilter === '5plus' && exp >= 5) ||
+        (expFilter === '10plus' && exp >= 10) ||
+        (expFilter === '15plus' && exp >= 15);
       const matchSearch =
         !q ||
         doctor.name?.toLowerCase().includes(q) ||
@@ -51,9 +68,9 @@ export default function PatientFindDoctors() {
         doctor.department?.toLowerCase().includes(q) ||
         doctor.qualification?.toLowerCase().includes(q);
 
-      return matchDept && matchAvailability && matchSearch;
+      return matchDept && matchAvailability && matchFee && matchExp && matchSearch;
     });
-  }, [doctors, dept, availabilityFilter, search]);
+  }, [doctors, dept, availabilityFilter, feeFilter, expFilter, search]);
 
   return (
     <PatientReveal className="space-y-6">
@@ -115,7 +132,7 @@ export default function PatientFindDoctors() {
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#F1F6F9]">
-            <div className="flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-2">
               {[
                 { id: 'All', label: 'All Specialists' },
                 { id: 'Available', label: 'Available Today' },
@@ -127,12 +144,36 @@ export default function PatientFindDoctors() {
                   className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
                     availabilityFilter === opt.id
                       ? 'bg-[#147F80] text-white'
-                      : 'bg-[#F8FAFC] text-[#64748B] hover:text-[#172B3A]'
+                      : 'bg-[#F7F9FA] text-[#64748B] hover:text-[#172B3A]'
                   }`}
                 >
                   {opt.label}
                 </button>
               ))}
+
+              <select
+                aria-label="Filter by consultation fee"
+                value={feeFilter}
+                onChange={(e) => setFeeFilter(e.target.value)}
+                className="h-8 px-2.5 text-xs font-medium bg-[#F7F9FA] border border-[#E5EDF1] rounded-lg text-[#172B3A]"
+              >
+                <option value="All">Any Fee</option>
+                <option value="under700">Under ₹700</option>
+                <option value="700to1000">₹700 – ₹1,000</option>
+                <option value="above1000">Above ₹1,000</option>
+              </select>
+
+              <select
+                aria-label="Filter by experience"
+                value={expFilter}
+                onChange={(e) => setExpFilter(e.target.value)}
+                className="h-8 px-2.5 text-xs font-medium bg-[#F7F9FA] border border-[#E5EDF1] rounded-lg text-[#172B3A]"
+              >
+                <option value="All">Any Experience</option>
+                <option value="5plus">5+ Years</option>
+                <option value="10plus">10+ Years</option>
+                <option value="15plus">15+ Years</option>
+              </select>
             </div>
 
             <div className="flex items-center gap-3 text-xs">
@@ -140,13 +181,15 @@ export default function PatientFindDoctors() {
                 Showing <strong className="text-[#172B3A]">{filtered.length}</strong> specialist
                 {filtered.length === 1 ? '' : 's'}
               </span>
-              {(search || dept !== 'All' || availabilityFilter !== 'All') && (
+              {(search || dept !== 'All' || availabilityFilter !== 'All' || feeFilter !== 'All' || expFilter !== 'All') && (
                 <button
                   type="button"
                   onClick={() => {
                     setSearch('');
                     setDept('All');
                     setAvailabilityFilter('All');
+                    setFeeFilter('All');
+                    setExpFilter('All');
                   }}
                   className="font-medium text-[#147F80] hover:underline"
                 >
@@ -219,9 +262,17 @@ export default function PatientFindDoctors() {
                   </div>
                 </div>
 
-                <div className="px-5 py-2.5 border-t border-[#F1F6F9] flex items-center gap-2 text-[11px] text-[#64748B]">
-                  <Clock className="w-3.5 h-3.5 text-[#147F80] shrink-0" />
-                  <span className="truncate">{doc.availability || 'Schedule not specified'}</span>
+                <div className="px-5 py-2.5 border-t border-[#F1F6F9] space-y-1 text-[11px] text-[#64748B]">
+                  <div className="flex items-center gap-2">
+                    <Clock className="w-3.5 h-3.5 text-[#147F80] shrink-0" />
+                    <span className="truncate">{doc.availability || 'Schedule not specified'}</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <MapPin className="w-3.5 h-3.5 text-[#64748B] shrink-0" />
+                    <span className="truncate">
+                      {settings?.hospitalName || 'MedNexus Medical Centre'} · In-Person OP
+                    </span>
+                  </div>
                 </div>
               </div>
 
@@ -320,7 +371,51 @@ export default function PatientFindDoctors() {
               <InfoRow label="Experience" value={`${viewDoc.experience} years`} />
               <InfoRow label="Department" value={viewDoc.department} />
               <InfoRow label="Consultation Fee" value={formatINR(viewDoc.consultationFee)} />
+              <InfoRow label="Hospital Location" value={settings?.hospitalName || 'MedNexus Medical Centre'} />
+              <InfoRow label="Visit Type" value="In-Person Outpatient Consultation" />
             </div>
+
+            {viewDoc.status !== 'On Leave' && (
+              <div className="border border-[#E5EDF1] rounded-xl p-4">
+                <div className="flex items-center justify-between mb-2.5">
+                  <h3 className="text-xs font-semibold text-[#172B3A]">
+                    Available Slots for Tomorrow ({dayjs(tomorrowIso).format('DD MMM YYYY')})
+                  </h3>
+                  <span className="text-[11px] text-[#147F80] font-medium">Click to book</span>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {TIME_SLOTS.slice(0, 10).map((slot) => {
+                    const taken = isSlotBooked(viewDoc.id, tomorrowIso, slot);
+                    return (
+                      <button
+                        key={slot}
+                        type="button"
+                        disabled={taken}
+                        onClick={() => {
+                          const target = viewDoc;
+                          setViewDoc(null);
+                          navigate('/patient/book', {
+                            state: {
+                              doctorId: target.id,
+                              department: target.department,
+                              date: tomorrowIso,
+                              timeSlot: slot,
+                            },
+                          });
+                        }}
+                        className={`px-2.5 py-1.5 rounded-lg text-[11px] font-medium border transition-colors ${
+                          taken
+                            ? 'bg-[#F7F9FA] text-[#94A3B8] border-[#E5EDF1] line-through cursor-not-allowed'
+                            : 'bg-[#F0FDFA] text-[#147F80] border-[#CCFBF1] hover:bg-[#147F80] hover:text-white'
+                        }`}
+                      >
+                        {slot}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
             <div className="border border-[#E5EDF1] rounded-xl p-4">
               <h3 className="text-xs font-semibold text-[#172B3A] mb-3">

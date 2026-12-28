@@ -1,504 +1,385 @@
-import React, { useState, useMemo, useEffect } from 'react';
-import { useForm } from 'react-hook-form';
+import React, { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import dayjs from 'dayjs';
 import {
-  ClipboardList,
-  Plus,
-  Search,
   CheckCircle2,
-  Clock,
-  Users,
+  ClipboardList,
+  History,
+  LayoutGrid,
+  ListOrdered,
+  ReceiptIndianRupee,
   Stethoscope,
-  Edit3,
-  Eye,
+  UserPlus,
 } from 'lucide-react';
 import { useHospital } from '../../context/HospitalContext';
-import PageHeader from '../../components/common/PageHeader';
-import DataTable from '../../components/tables/DataTable';
 import Badge from '../../components/common/Badge';
-import Avatar from '../../components/common/Avatar';
-import Modal from '../../components/common/Modal';
 import Button from '../../components/common/Button';
+import { AdminDrawer, AdminPage } from '../../modules/admin/components/AdminUI';
+import OperationsPageHeader from '../../modules/operations/components/OperationsPageHeader';
+import OperationsSubNavigation from '../../modules/operations/components/OperationsSubNavigation';
+import OperationsMetricStrip from '../../modules/operations/components/OperationsMetricStrip';
+import OPOverviewTab from '../../modules/operations/op/OPOverviewTab';
+import OPQueueTab from '../../modules/operations/op/OPQueueTab';
+import OPRegistrationTab from '../../modules/operations/op/OPRegistrationTab';
+import OPConsultationWorkspace from '../../modules/operations/op/OPConsultationWorkspace';
+import OPVisitHistoryTab from '../../modules/operations/op/OPVisitHistoryTab';
 import { formatDate } from '../../utils/formatters';
-import { MetricFilterRibbon } from '../../modules/admin/components/AdminUI';
 
 export default function OPManagementPage() {
+  const navigate = useNavigate();
   const {
     opVisits,
     patients,
     doctors,
     departments,
+    prescriptions,
+    labRequests,
     getPatientById,
     getDoctorById,
+    addPatient,
     registerOPVisit,
     updateOPVisit,
+    addPrescription,
+    createLabRequest,
+    createReferral,
+    billOPVisit,
+    addToast,
   } = useHospital();
 
-  const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState('All');
-  const [deptFilter, setDeptFilter] = useState('All');
-
-  const [formOpen, setFormOpen] = useState(false);
-  const [editingVisit, setEditingVisit] = useState(null);
-  const [viewVisit, setViewVisit] = useState(null);
-
   const today = dayjs().format('YYYY-MM-DD');
+  const [activeTab, setActiveTab] = useState('overview'); // overview | queue | registration | consultations | history
+  const [activeConsultId, setActiveConsultId] = useState(null);
+  const [viewVisit, setViewVisit] = useState(null);
 
   const kpis = useMemo(() => {
     const todays = opVisits.filter((v) => v.visitDate === today);
-    const completed = opVisits.filter((v) => v.status === 'Completed').length;
-    const waiting = opVisits.filter((v) => v.status === 'Waiting' || v.status === 'In Consultation').length;
-    const pending = opVisits.filter((v) => v.status === 'Pending').length;
+    const waiting = opVisits.filter(
+      (v) => v.status === 'Waiting' || v.status === 'Registered' || v.status === 'Called'
+    );
+    const consulting = opVisits.filter((v) => v.status === 'In Consultation');
+    const completed = opVisits.filter((v) => v.status === 'Completed');
+    const activeDocs = doctors.filter((d) => d.status !== 'On Leave').length;
+
     return {
+      total: opVisits.length,
       todaysCount: todays.length,
-      completed,
-      waiting,
-      pending,
+      waitingCount: waiting.length,
+      consultingCount: consulting.length,
+      completedCount: completed.length,
+      activeDocs,
     };
-  }, [opVisits, today]);
+  }, [opVisits, doctors, today]);
 
-  const filteredVisits = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return opVisits.filter((v) => {
-      const pat = getPatientById(v.patientId);
-      const doc = getDoctorById(v.doctorId);
-      const matchesSearch =
-        !q ||
-        v.opNumber.toLowerCase().includes(q) ||
-        (pat?.fullName || '').toLowerCase().includes(q) ||
-        (doc?.name || '').toLowerCase().includes(q) ||
-        v.diagnosis.toLowerCase().includes(q);
-      const matchesStatus = statusFilter === 'All' || v.status === statusFilter;
-      const matchesDept = deptFilter === 'All' || v.department === deptFilter;
-      return matchesSearch && matchesStatus && matchesDept;
-    });
-  }, [opVisits, search, statusFilter, deptFilter, getPatientById, getDoctorById]);
-
-  const {
-    register,
-    handleSubmit,
-    watch,
-    setValue,
-    reset,
-    formState: { errors },
-  } = useForm();
-
-  const selectedDept = watch('department');
-  const deptDoctors = useMemo(
-    () => doctors.filter((d) => !selectedDept || d.department === selectedDept),
-    [doctors, selectedDept]
-  );
-
-  useEffect(() => {
-    if (formOpen) {
-      if (editingVisit) {
-        reset({ ...editingVisit });
-      } else {
-        const initDept = departments[0]?.name || 'General Medicine';
-        const firstDoc = doctors.find((d) => d.department === initDept) || doctors[0];
-        reset({
-          patientId: patients[0]?.id || '',
-          department: initDept,
-          doctorId: firstDoc?.id || '',
-          visitDate: today,
-          symptoms: '',
-          diagnosis: '',
-          prescription: '',
-          followUpDate: '',
-          status: 'Waiting',
-        });
-      }
-    }
-  }, [formOpen, editingVisit, reset, departments, doctors, patients, today]);
-
-  useEffect(() => {
-    if (!formOpen) return;
-    const currentDoc = watch('doctorId');
-    if (deptDoctors.length > 0 && !deptDoctors.some((d) => d.id === currentDoc)) {
-      setValue('doctorId', deptDoctors[0].id);
-    }
-  }, [selectedDept, deptDoctors, formOpen, setValue, watch]);
-
-  const onSubmit = (values) => {
-    if (editingVisit) {
-      updateOPVisit(editingVisit.id, values);
-    } else {
-      registerOPVisit(values);
-    }
-    setFormOpen(false);
-    setEditingVisit(null);
+  const handleCallNext = () => {
+    const next = opVisits.find((v) => v.status === 'Waiting' || v.status === 'Registered');
+    if (!next) return;
+    const pat = getPatientById(next.patientId);
+    updateOPVisit(next.id, { status: 'Called' });
+    addToast(
+      `Called ${pat?.fullName || next.patientId} (${next.opNumber}) to consultation room.`,
+      'info',
+      'Next Patient Called'
+    );
   };
 
-  const columns = [
-    {
-      key: 'opNumber',
-      label: 'OP Number',
-      sortable: true,
-      render: (r) => (
-        <span className="font-mono text-xs font-semibold bg-teal-50 text-teal-800 border border-teal-200 px-2 py-0.5 rounded">
-          {r.opNumber}
-        </span>
-      ),
-    },
-    {
-      key: 'patientId',
-      label: 'Patient',
-      sortable: true,
-      sortValue: (r) => getPatientById(r.patientId)?.fullName || r.patientId,
-      render: (r) => {
-        const pat = getPatientById(r.patientId);
-        return (
-          <div className="flex items-center gap-2.5 min-w-[160px]">
-            <Avatar name={pat?.fullName || r.patientId} size="xs" />
-            <div>
-              <p className="text-xs font-semibold text-ink-primary">{pat?.fullName || r.patientId}</p>
-              <p className="text-[11px] text-slate-500">{r.patientId}</p>
-            </div>
-          </div>
-        );
-      },
-    },
-    {
-      key: 'doctorId',
-      label: 'Doctor & Dept',
-      render: (r) => (
-        <div>
-          <p className="text-xs font-semibold text-ink-primary">{getDoctorById(r.doctorId)?.name}</p>
-          <p className="text-[11px] text-slate-500">{r.department}</p>
-        </div>
-      ),
-    },
-    {
-      key: 'visitDate',
-      label: 'Visit Date',
-      sortable: true,
-      render: (r) => <span className="text-xs text-slate-700">{formatDate(r.visitDate)}</span>,
-    },
-    {
-      key: 'diagnosis',
-      label: 'Diagnosis',
-      render: (r) => (
-        <p className="text-xs text-slate-700 max-w-[210px] truncate" title={r.diagnosis}>
-          {r.diagnosis || 'Pending evaluation'}
-        </p>
-      ),
-    },
-    {
-      key: 'status',
-      label: 'Status',
-      sortable: true,
-      render: (r) => <Badge status={r.status} />,
-    },
-    {
-      key: 'actions',
-      label: 'Actions',
-      align: 'right',
-      render: (r) => (
-        <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
-          <button
-            type="button"
-            onClick={() => setViewVisit(r)}
-            className="p-1.5 rounded-lg text-slate-500 hover:text-teal-700 hover:bg-teal-50"
-            title="View OP Slip"
-          >
-            <Eye className="w-4 h-4" />
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setEditingVisit(r);
-              setFormOpen(true);
-            }}
-            className="p-1.5 rounded-lg text-slate-500 hover:text-[#147F80] hover:bg-[#F0FDFA]"
-            title="Update Consultation"
-          >
-            <Edit3 className="w-4 h-4" />
-          </button>
-          {r.status !== 'Completed' && (
-            <button
-              type="button"
-              onClick={() => updateOPVisit(r.id, { status: 'Completed' })}
-              className="p-1.5 rounded-lg text-slate-500 hover:text-emerald-700 hover:bg-emerald-50"
-              title="Complete Consultation"
-            >
-              <CheckCircle2 className="w-4 h-4" />
-            </button>
-          )}
-        </div>
-      ),
-    },
-  ];
+  const handleStartConsultation = (visit) => {
+    if (visit.status !== 'In Consultation' && visit.status !== 'Completed') {
+      updateOPVisit(visit.id, { status: 'In Consultation' });
+    }
+    setActiveConsultId(visit.id);
+    setActiveTab('consultations');
+  };
+
+  const handleReferVisit = (visit, { toDepartment, reason }) => {
+    createReferral?.({
+      patientId: visit.patientId,
+      fromDoctorId: visit.doctorId,
+      toDepartment,
+      reason,
+      priority: visit.priority === 'Urgent' ? 'Urgent' : 'Routine',
+    });
+    updateOPVisit(visit.id, {
+      status: 'Referred',
+      consultationNotes: visit.consultationNotes
+        ? `${visit.consultationNotes} · Referred to ${toDepartment}: ${reason}`
+        : `Referred to ${toDepartment}: ${reason}`,
+    });
+  };
 
   return (
-    <div className="space-y-5">
-      <PageHeader
-        title="Outpatient (OP) Management"
-        subtitle="Manage walk-in registrations, OP token generation, consultations, and e-prescriptions."
-        actions={
-          <Button
-            size="sm"
-            icon={Plus}
-            onClick={() => {
-              setEditingVisit(null);
-              setFormOpen(true);
-            }}
-          >
-            New OP Registration
-          </Button>
-        }
+    <AdminPage>
+      {/* Structured Page Header */}
+      <OperationsPageHeader
+        eyebrow="Operations · Outpatient Clinical Services"
+        title="Outpatient Management"
+        description="Manage patient registrations, consultations, queues and outpatient visits."
+        operationalMeta={[
+          { label: `${kpis.waitingCount} awaiting doctor`, dot: kpis.waitingCount > 0 ? 'bg-[#E5A329]' : 'bg-[#16A37A]' },
+          { label: `${kpis.consultingCount} active consultations` },
+        ]}
+        secondaryActions={[
+          {
+            label: 'Live Queue',
+            icon: ListOrdered,
+            active: activeTab === 'queue',
+            onClick: () => setActiveTab('queue'),
+          },
+        ]}
+        primaryAction={{
+          label: 'Register Patient',
+          icon: UserPlus,
+          onClick: () => setActiveTab('registration'),
+        }}
       />
 
-      {/* Interactive OP Queue Strip */}
-      <MetricFilterRibbon
-        activeId={statusFilter}
-        onSelect={(val) => setStatusFilter(val)}
-        items={[
-          { id: 'All', label: "Today's OP Tokens", value: kpis.todaysCount, meta: 'issued today' },
-          { id: 'Waiting', label: 'Waiting / In-Room', value: kpis.waiting, meta: 'live queue', tone: 'warning' },
-          { id: 'Pending', label: 'Pending Review', value: kpis.pending, meta: 'awaiting notes' },
-          { id: 'Completed', label: 'Completed Visits', value: kpis.completed, meta: 'signed off', tone: 'success' },
+      {/* High-Readability Operational Overview Metrics */}
+      <OperationsMetricStrip
+        metrics={[
+          {
+            id: 'total',
+            label: 'Total OP Registrations',
+            value: kpis.total,
+            context: 'Cumulative outpatient visits',
+            tone: 'teal',
+            onClick: () => setActiveTab('history'),
+          },
+          {
+            id: 'today',
+            label: "Today's OP Visits",
+            value: kpis.todaysCount,
+            context: formatDate(today, 'dddd, DD MMM'),
+            tone: 'blue',
+            onClick: () => setActiveTab('queue'),
+          },
+          {
+            id: 'waiting',
+            label: 'Waiting Patients',
+            value: kpis.waitingCount,
+            context: 'Queued & called for consultation',
+            tone: 'warning',
+            onClick: () => setActiveTab('queue'),
+          },
+          {
+            id: 'consulting',
+            label: 'Currently Consulting',
+            value: kpis.consultingCount,
+            context: `${kpis.activeDocs} physicians on duty`,
+            tone: 'blue',
+            onClick: () => setActiveTab('consultations'),
+          },
+          {
+            id: 'completed',
+            label: 'Completed Consultations',
+            value: kpis.completedCount,
+            context: 'Signed off & ready for billing',
+            tone: 'success',
+            onClick: () => setActiveTab('history'),
+          },
         ]}
       />
 
-      {/* Filters */}
-      <div className="bg-white rounded-xl border border-[#E5EDF1] p-4 shadow-card flex flex-col lg:flex-row lg:items-center gap-3">
-        <div className="relative flex-1">
-          <Search className="w-4 h-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by OP number, patient, doctor, or diagnosis..."
-            className="w-full pl-9 pr-3 py-2 text-sm border border-[#E5EDF1] rounded-lg bg-[#F8FAFC] focus:bg-white focus:outline-none focus:border-[#147F80] transition-colors"
-          />
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2.5">
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="px-3 py-2 text-xs font-medium border border-slate-200 rounded-lg bg-white"
-          >
-            <option value="All">All Statuses</option>
-            <option value="Waiting">Waiting</option>
-            <option value="In Consultation">In Consultation</option>
-            <option value="Pending">Pending</option>
-            <option value="Completed">Completed</option>
-          </select>
-
-          <select
-            value={deptFilter}
-            onChange={(e) => setDeptFilter(e.target.value)}
-            className="px-3 py-2 text-xs font-medium border border-slate-200 rounded-lg bg-white"
-          >
-            <option value="All">All Departments</option>
-            {departments.map((d) => (
-              <option key={d.id} value={d.name}>
-                {d.name}
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
-
-      <DataTable
-        columns={columns}
-        data={filteredVisits}
-        pageSize={8}
-        onRowClick={(r) => setViewVisit(r)}
+      {/* Unified Internal Sub-Navigation */}
+      <OperationsSubNavigation
+        layoutId="op-subnav"
+        activeTab={activeTab}
+        onChange={setActiveTab}
+        tabs={[
+          { id: 'overview', label: 'Overview', icon: LayoutGrid },
+          {
+            id: 'queue',
+            label: 'OP Queue',
+            icon: ListOrdered,
+            count: kpis.waitingCount + kpis.consultingCount,
+          },
+          { id: 'registration', label: 'Patient Registration', icon: UserPlus },
+          { id: 'consultations', label: 'Consultations', icon: Stethoscope },
+          { id: 'history', label: 'Visit History', icon: History, count: opVisits.length },
+        ]}
       />
 
-      {/* OP Registration / Consultation Form Modal */}
-      <Modal
-        isOpen={formOpen}
-        onClose={() => {
-          setFormOpen(false);
-          setEditingVisit(null);
-        }}
-        title={editingVisit ? `Update Consultation · ${editingVisit.opNumber}` : 'New OP Registration'}
-        subtitle="OP token number is auto-generated upon registration."
-        size="lg"
-        footer={
-          <>
-            <button
-              type="button"
-              onClick={() => setFormOpen(false)}
-              className="px-4 py-2 text-xs font-medium text-slate-700 border border-slate-200 rounded-lg"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              form="op-form"
-              className="px-4 py-2 text-xs font-semibold text-white bg-teal-600 hover:bg-teal-700 rounded-lg"
-            >
-              {editingVisit ? 'Save Consultation' : 'Generate OP Token'}
-            </button>
-          </>
-        }
-      >
-        <form id="op-form" onSubmit={handleSubmit(onSubmit)} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">Patient *</label>
-            <select
-              {...register('patientId', { required: true })}
-              className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white"
-            >
-              {patients.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.fullName} ({p.id})
-                </option>
-              ))}
-            </select>
-          </div>
+      {/* Active View */}
+      {activeTab === 'overview' && (
+        <OPOverviewTab
+          opVisits={opVisits}
+          todayStr={today}
+          getPatientById={getPatientById}
+          getDoctorById={getDoctorById}
+          onOpenQueue={() => setActiveTab('queue')}
+          onStartConsultation={handleStartConsultation}
+        />
+      )}
 
-          <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">Department *</label>
-            <select
-              {...register('department', { required: true })}
-              className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white"
-            >
-              {departments.map((d) => (
-                <option key={d.id} value={d.name}>
-                  {d.name}
-                </option>
-              ))}
-            </select>
-          </div>
+      {activeTab === 'queue' && (
+        <OPQueueTab
+          opVisits={opVisits}
+          doctors={doctors}
+          departments={departments}
+          getPatientById={getPatientById}
+          getDoctorById={getDoctorById}
+          onCallNext={handleCallNext}
+          onUpdateVisit={updateOPVisit}
+          onOpenConsultation={handleStartConsultation}
+          onReferVisit={handleReferVisit}
+          onGoToRegistration={() => setActiveTab('registration')}
+        />
+      )}
 
-          <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">Assigned Doctor *</label>
-            <select
-              {...register('doctorId', { required: true })}
-              className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white"
-            >
-              {deptDoctors.map((doc) => (
-                <option key={doc.id} value={doc.id}>
-                  {doc.name}
-                </option>
-              ))}
-            </select>
-          </div>
+      {activeTab === 'registration' && (
+        <OPRegistrationTab
+          patients={patients}
+          doctors={doctors}
+          departments={departments}
+          todayStr={today}
+          onAddPatient={addPatient}
+          onRegisterOPVisit={registerOPVisit}
+          onCompleteSuccess={() => setActiveTab('queue')}
+        />
+      )}
 
-          <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">Visit Date *</label>
-            <input
-              type="date"
-              {...register('visitDate', { required: true })}
-              className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg"
-            />
-          </div>
+      {activeTab === 'consultations' && (
+        <OPConsultationWorkspace
+          opVisits={opVisits}
+          selectedVisitId={activeConsultId}
+          onSelectVisitId={setActiveConsultId}
+          prescriptions={prescriptions}
+          labRequests={labRequests}
+          departments={departments}
+          getPatientById={getPatientById}
+          getDoctorById={getDoctorById}
+          onUpdateVisit={updateOPVisit}
+          onAddPrescription={addPrescription}
+          onCreateLabRequest={createLabRequest}
+          onBillVisit={billOPVisit}
+          onReferVisit={handleReferVisit}
+          onOpenRegistration={() => setActiveTab('registration')}
+        />
+      )}
 
-          <div className="sm:col-span-2">
-            <label className="block text-xs font-medium text-slate-700 mb-1">Presenting Symptoms *</label>
-            <textarea
-              rows={2}
-              placeholder="Chief complaints and duration..."
-              {...register('symptoms', { required: 'Symptoms are required' })}
-              className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg"
-            />
-            {errors.symptoms && <p className="text-[11px] text-red-600 mt-1">{errors.symptoms.message}</p>}
-          </div>
+      {activeTab === 'history' && (
+        <OPVisitHistoryTab
+          opVisits={opVisits}
+          departments={departments}
+          getPatientById={getPatientById}
+          getDoctorById={getDoctorById}
+          onInspectVisit={(v) => setViewVisit(v)}
+          onBillVisit={billOPVisit}
+        />
+      )}
 
-          <div className="sm:col-span-2">
-            <label className="block text-xs font-medium text-slate-700 mb-1">Clinical Diagnosis</label>
-            <input
-              type="text"
-              placeholder="Provisional or confirmed diagnosis..."
-              {...register('diagnosis')}
-              className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg"
-            />
-          </div>
-
-          <div className="sm:col-span-2">
-            <label className="block text-xs font-medium text-slate-700 mb-1">Prescription Details</label>
-            <textarea
-              rows={2}
-              placeholder="Medication name, dosage, frequency, and duration..."
-              {...register('prescription')}
-              className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">Follow-up Date</label>
-            <input
-              type="date"
-              {...register('followUpDate')}
-              className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">Consultation Status</label>
-            <select
-              {...register('status')}
-              className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white"
-            >
-              <option value="Waiting">Waiting</option>
-              <option value="In Consultation">In Consultation</option>
-              <option value="Pending">Pending</option>
-              <option value="Completed">Completed</option>
-            </select>
-          </div>
-        </form>
-      </Modal>
-
-      {/* OP Slip Preview Modal */}
-      <Modal
+      {/* OP Visit Record Detail Drawer */}
+      <AdminDrawer
         isOpen={Boolean(viewVisit)}
         onClose={() => setViewVisit(null)}
-        title={`OP Consultation Record · ${viewVisit?.opNumber || ''}`}
-        size="md"
+        title={`OP Visit Record · ${viewVisit?.opNumber || ''}`}
+        subtitle={viewVisit ? `${formatDate(viewVisit.visitDate)} · ${viewVisit.department}` : ''}
+        badge={viewVisit ? <Badge status={viewVisit.status} /> : null}
         footer={
-          <button
-            type="button"
-            onClick={() => setViewVisit(null)}
-            className="px-4 py-2 text-xs font-semibold text-slate-700 border border-slate-200 rounded-lg"
-          >
-            Close
-          </button>
+          viewVisit && (
+            <>
+              <Button
+                size="sm"
+                variant="secondary"
+                icon={ClipboardList}
+                onClick={() => {
+                  const target = viewVisit;
+                  setViewVisit(null);
+                  setActiveConsultId(target.id);
+                  setActiveTab('consultations');
+                }}
+              >
+                Open in Consultation
+              </Button>
+              {!viewVisit.billedInvoiceId ? (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  icon={ReceiptIndianRupee}
+                  onClick={() => {
+                    const inv = billOPVisit(viewVisit.id);
+                    if (inv) setViewVisit((prev) => (prev ? { ...prev, billedInvoiceId: inv.id } : null));
+                  }}
+                >
+                  Generate OP Bill
+                </Button>
+              ) : (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => navigate('/admin/billing/invoices')}
+                >
+                  View Invoice {viewVisit.billedInvoiceId}
+                </Button>
+              )}
+              {viewVisit.status !== 'Completed' && viewVisit.status !== 'Referred' && (
+                <Button
+                  size="sm"
+                  icon={CheckCircle2}
+                  onClick={() => {
+                    updateOPVisit(viewVisit.id, { status: 'Completed' });
+                    setViewVisit((prev) => (prev ? { ...prev, status: 'Completed' } : null));
+                  }}
+                >
+                  Complete Visit
+                </Button>
+              )}
+            </>
+          )
         }
       >
         {viewVisit && (
           <div className="space-y-4 text-xs">
-            <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between">
+            <div className="p-4 rounded-xl bg-[#FAFBFC] border border-[#E5EDF1] flex items-center justify-between gap-2">
               <div>
-                <p className="font-semibold text-ink-primary text-sm">
-                  {getPatientById(viewVisit.patientId)?.fullName}
+                <p className="font-semibold text-[#172B3A] text-sm">
+                  {getPatientById(viewVisit.patientId)?.fullName} ({viewVisit.patientId})
                 </p>
-                <p className="text-slate-500 mt-0.5">
-                  {getDoctorById(viewVisit.doctorId)?.name} · {viewVisit.department}
+                <p className="text-[#64748B] mt-0.5">
+                  {getDoctorById(viewVisit.doctorId)?.name} &middot; {viewVisit.department}
                 </p>
               </div>
-              <Badge status={viewVisit.status} />
+              {viewVisit.billedInvoiceId && (
+                <span className="font-mono text-[11px] font-semibold px-2 py-0.5 rounded bg-[#ECFDF5] text-[#16A37A] border border-[#A7F3D0]">
+                  {viewVisit.billedInvoiceId}
+                </span>
+              )}
             </div>
-            <div className="space-y-2.5">
+
+            <div className="space-y-3">
               <div>
-                <p className="text-slate-500 font-medium">Symptoms</p>
-                <p className="text-ink-primary mt-0.5">{viewVisit.symptoms}</p>
+                <p className="text-[#64748B] font-medium">Presenting Symptoms</p>
+                <p className="text-[#172B3A] mt-0.5 p-2.5 rounded-lg bg-[#FAFBFC] border border-[#E5EDF1]">
+                  {viewVisit.symptoms || '—'}
+                </p>
               </div>
               <div>
-                <p className="text-slate-500 font-medium">Diagnosis</p>
-                <p className="text-ink-primary font-semibold mt-0.5">
+                <p className="text-[#64748B] font-medium">Diagnosis</p>
+                <p className="text-[#172B3A] font-semibold mt-0.5">
                   {viewVisit.diagnosis || 'Pending clinical evaluation'}
                 </p>
               </div>
+              {viewVisit.consultationNotes && (
+                <div>
+                  <p className="text-[#64748B] font-medium">Consultation Notes</p>
+                  <p className="text-[#172B3A] mt-0.5">{viewVisit.consultationNotes}</p>
+                </div>
+              )}
               <div>
-                <p className="text-slate-500 font-medium">Prescription</p>
-                <p className="text-ink-primary mt-0.5 p-3 rounded-lg bg-teal-50/50 border border-teal-100">
+                <p className="text-[#64748B] font-medium">Prescription Summary</p>
+                <p className="text-[#172B3A] mt-0.5 p-3 rounded-lg bg-[#F0FDFA]/50 border border-[#CCFBF1]">
                   {viewVisit.prescription || 'None issued yet'}
                 </p>
               </div>
-              <div className="flex justify-between pt-2 border-t border-slate-100 text-slate-500">
+              <div className="flex justify-between pt-2 border-t border-[#F1F5F7] text-[#64748B]">
                 <span>Visit Date: {formatDate(viewVisit.visitDate)}</span>
-                <span>Follow-up: {viewVisit.followUpDate ? formatDate(viewVisit.followUpDate) : 'Not set'}</span>
+                <span>
+                  Follow-up:{' '}
+                  {viewVisit.followUpDate ? formatDate(viewVisit.followUpDate) : 'Not scheduled'}
+                </span>
               </div>
             </div>
           </div>
         )}
-      </Modal>
-    </div>
+      </AdminDrawer>
+    </AdminPage>
   );
 }
-

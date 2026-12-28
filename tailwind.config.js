@@ -4,8 +4,8 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        sans: ['"Inter"', '"Plus Jakarta Sans"', 'system-ui', '-apple-system', 'sans-serif'],
-        display: ['"Plus Jakarta Sans"', '"Inter"', 'system-ui', 'sans-serif'],
+        sans: ['"Geist"', '"Inter"', '"Plus Jakarta Sans"', 'system-ui', '-apple-system', 'sans-serif'],
+        display: ['"Geist"', '"Plus Jakarta Sans"', '"Inter"', 'system-ui', 'sans-serif'],
       },
       colors: {
         navy: {
@@ -23,29 +23,29 @@ export default {
           700: '#0F6B6C',
         },
         clinical: {
-          bg: '#F8FAFC',
-          surface: '#F1F6F9',
-          ink: '#142B3B',
+          bg: '#FAFBFC',
+          surface: '#F1F5F7',
+          ink: '#172B3A',
           muted: '#64748B',
           accent: '#147F80',
           accent2: '#159B91',
           border: '#E5EDF1',
-          success: '#159B70',
-          warning: '#D99A35',
-          danger: '#DC6262',
-          info: '#5287C7',
+          success: '#16A37A',
+          warning: '#E5A329',
+          danger: '#DC5353',
+          info: '#4285C5',
         },
         ice: {
           50: '#EFF6FF',
           100: '#DBEAFE',
         },
         surface: {
-          bg: '#F8FAFC',
+          bg: '#FAFBFC',
           card: '#FFFFFF',
           border: '#E5EDF1',
         },
         ink: {
-          primary: '#142B3B',
+          primary: '#172B3A',
           secondary: '#64748B',
         },
       },

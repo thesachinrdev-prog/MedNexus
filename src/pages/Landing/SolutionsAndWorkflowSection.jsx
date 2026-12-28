@@ -1,798 +1,347 @@
-import React, { useMemo } from 'react';
+import React from 'react';
 import { Link } from 'react-router-dom';
-import { motion } from 'framer-motion';
-
+import { motion, useReducedMotion } from 'framer-motion';
 import {
-  Users,
-  Stethoscope,
-  CalendarClock,
-  Bed,
-  IndianRupee,
-  Activity,
   ArrowRight,
-  Lock,
-  Layers,
-  Workflow,
-  BarChart3,
-  UserPlus,
+  Building2,
+  Stethoscope,
   ClipboardList,
+  UserRound,
+  UserPlus,
+  CalendarCheck2,
   FlaskConical,
-  LogOut,
-  TrendingUp,
-  ShieldCheck,
-  ArrowUpRight,
-  CheckCircle2,
-  Clock3,
+  ReceiptIndianRupee,
+  FolderHeart,
 } from 'lucide-react';
+import adminOperationsImg from '../../assets/landing/admin-operations.jpg';
+import { EASE_OUT } from '../../utils/motion';
 
-import {
-  ResponsiveContainer,
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  Tooltip,
-  CartesianGrid,
-} from 'recharts';
-
-import { useHospital } from '../../context/HospitalContext';
-import { HISTORICAL_MONTHLY_TRENDS } from '../../data/mockData';
-import { formatINR } from '../../utils/formatters';
-import Badge from '../../components/common/Badge';
-
-/* --------------------------------------------------
-   DATA
--------------------------------------------------- */
-
-const THREE_STEPS = [
+const CONNECTED_WORKFLOW_STAGES = [
   {
-    number: '01',
-    label: 'CENTRALIZE',
-    title: 'One Connected Hospital',
-    desc: 'Bring patient records, specialist profiles, department schedules, and ward inventories together in one organized workspace.',
-    icon: Layers,
-    highlights: [
-      'Patient EHR Profiles',
-      'Clinical Departments',
-      'Ward Bed Inventory',
-    ],
-    route: '/patients',
+    step: '01',
+    stage: 'PATIENT REGISTRATION',
+    summary: 'Capture patient demographics, allergies, emergency details, and generate a unique Patient ID.',
+    icon: UserPlus,
   },
   {
-    number: '02',
-    label: 'COORDINATE',
-    title: 'Simplify Daily Operations',
-    desc: 'Manage appointments, OP queues, inpatient admissions, laboratory requests, and pharmacy workflows without switching systems.',
-    icon: Workflow,
-    highlights: [
-      'Smart Appointment Flow',
-      'Bed Allocation',
-      'Stock Monitoring',
-    ],
-    route: '/appointments',
+    step: '02',
+    stage: 'APPOINTMENT BOOKING',
+    summary: 'Assign department and specialist consultation time slots synced across front desk and patient portals.',
+    icon: CalendarCheck2,
   },
   {
-    number: '03',
-    label: 'OPTIMIZE',
-    title: 'Make Better Decisions',
-    desc: 'Understand hospital performance through revenue insights, bed occupancy, outstanding payments, and operational reports.',
-    icon: BarChart3,
-    highlights: [
-      'Financial Analytics',
-      'Occupancy Insights',
-      'CSV Reports',
-    ],
-    route: '/analytics',
+    step: '03',
+    stage: 'DOCTOR CONSULTATION',
+    summary: 'Clinicians review history, inspect vitals, document clinical findings, and record orders.',
+    icon: Stethoscope,
+  },
+  {
+    step: '04',
+    stage: 'LABORATORY / PHARMACY',
+    summary: 'Diagnostic requisitions verify test results while prescribed medicines allocate directly from stock.',
+    icon: FlaskConical,
+  },
+  {
+    step: '05',
+    stage: 'BILLING & FINANCE',
+    summary: 'Consultations, lab items, pharmacy dispensing, and ward charges consolidate into itemized receipts.',
+    icon: ReceiptIndianRupee,
+  },
+  {
+    step: '06',
+    stage: 'CENTRALIZED MEDICAL RECORDS',
+    summary: 'Completed visits, verified lab reports, prescriptions, and billing status remain accessible in one longitudinal record.',
+    icon: FolderHeart,
   },
 ];
 
-const CLINICAL_JOURNEY = [
-  { label: 'Patient Registration', icon: UserPlus, route: '/patients' },
-  { label: 'Appointment Scheduling', icon: CalendarClock, route: '/appointments' },
-  { label: 'Doctor Consultation', icon: Stethoscope, route: '/doctors' },
-  { label: 'OP / IP Management', icon: ClipboardList, route: '/ip-management' },
-  { label: 'Laboratory & Pharmacy', icon: FlaskConical, route: '/laboratory' },
-  { label: 'Billing & Discharge', icon: LogOut, route: '/billing' },
-];
-
-/* --------------------------------------------------
-   ANIMATION SETTINGS
--------------------------------------------------- */
-
-const fadeUp = {
-  hidden: { opacity: 0, y: 24 },
-  visible: { opacity: 1, y: 0 },
-};
-
-const staggerContainer = {
-  hidden: {},
-  visible: {
-    transition: {
-      staggerChildren: 0.1,
-    },
+const SECONDARY_WORKSPACES = [
+  {
+    role: 'doctor',
+    label: 'DOCTOR',
+    title: 'Doctor Workspace',
+    description:
+      'Appointments, patient information, consultations, and medical records.',
+    detail: 'Structured around daily consultation queues, clinical charts, prescriptions, and laboratory orders.',
+    route: '/login?role=doctor',
+    cta: 'Sign In as Doctor',
+    icon: Stethoscope,
+    accentBar: 'group-hover:border-[#147F80]',
+    eyebrowColor: 'text-[#147F80]',
   },
-};
-
-/* --------------------------------------------------
-   SMALL COMPONENTS
--------------------------------------------------- */
-
-function SectionLabel({ children }) {
-  return (
-    <div className="inline-flex items-center gap-2 rounded-full border border-teal-100 bg-teal-50/80 px-3.5 py-1.5">
-      <span className="h-1.5 w-1.5 rounded-full bg-teal-600" />
-      <span className="text-[10px] font-bold uppercase tracking-[0.17em] text-teal-700">
-        {children}
-      </span>
-    </div>
-  );
-}
-
-function StatCard({ label, value, description, icon: Icon, iconStyle }) {
-  return (
-    <motion.div
-      variants={fadeUp}
-      className="group rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-5 transition-all duration-300 hover:-translate-y-1 hover:border-teal-200 hover:shadow-[0_16px_35px_-18px_rgba(15,23,42,0.22)]"
-    >
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="text-[11px] font-medium text-slate-500">
-            {label}
-          </p>
-
-          <h3 className="mt-2 text-2xl font-bold tracking-tight text-slate-900">
-            {value}
-          </h3>
-        </div>
-
-        <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${iconStyle}`}>
-          <Icon className="h-[18px] w-[18px]" />
-        </div>
-      </div>
-
-      <p className="mt-3 text-[10px] font-medium text-slate-500">
-        {description}
-      </p>
-    </motion.div>
-  );
-}
-
-function EmptyState({ message }) {
-  return (
-    <div className="flex min-h-[120px] items-center justify-center text-center">
-      <p className="text-xs text-slate-400">{message}</p>
-    </div>
-  );
-}
-
-/* --------------------------------------------------
-   MAIN COMPONENT
--------------------------------------------------- */
+  {
+    role: 'receptionist',
+    label: 'RECEPTIONIST',
+    title: 'Receptionist Workspace',
+    description:
+      'Patient registration, appointments, and front-desk management.',
+    detail: 'Built for smooth walk-in check-ins, OPD/IP scheduling, bed coordination, and counter collections.',
+    route: '/login?role=receptionist',
+    cta: 'Sign In as Receptionist',
+    icon: ClipboardList,
+    accentBar: 'group-hover:border-[#172B3A]',
+    eyebrowColor: 'text-[#172B3A]',
+  },
+  {
+    role: 'patient',
+    label: 'PATIENT',
+    title: 'Patient Portal',
+    description:
+      'Appointments and access to relevant medical information.',
+    detail: 'Dedicated patient access to specialist directories, booked visits, prescriptions, lab reports, and invoices.',
+    route: '/login?role=patient',
+    cta: 'Sign In as Patient',
+    icon: UserRound,
+    accentBar: 'group-hover:border-[#16A37A]',
+    eyebrowColor: 'text-[#16A37A]',
+  },
+];
 
 export default function SolutionsAndWorkflowSection() {
-  const {
-    patients,
-    doctors,
-    appointments,
-    beds,
-    invoices,
-    activities,
-    getPatientById,
-    getDoctorById,
-  } = useHospital();
+  const shouldReduceMotion = useReducedMotion();
 
-  const showcaseData = useMemo(() => {
-    const availableBeds = beds.filter(
-      (bed) => bed.status === 'Available'
-    ).length;
-
-    const occupiedBeds = beds.filter(
-      (bed) => bed.status === 'Occupied'
-    ).length;
-
-    const activeDoctors = doctors.filter(
-      (doctor) => doctor.status !== 'On Leave'
-    ).length;
-
-    const paidTotal = invoices.reduce(
-      (total, invoice) =>
-        total + (Number(invoice.paidAmount) || 0),
-      0
-    );
-
-    return {
-      availableBeds,
-      occupiedBeds,
-      activeDoctors,
-      paidTotal,
-    };
-  }, [beds, doctors, invoices]);
+  const reveal = (delay = 0) =>
+    shouldReduceMotion
+      ? {}
+      : {
+          initial: { opacity: 0, y: 16 },
+          whileInView: { opacity: 1, y: 0 },
+          viewport: { once: true, amount: 0.14 },
+          transition: { duration: 0.44, delay, ease: EASE_OUT },
+        };
 
   return (
     <>
-      {/* ==================================================
-          PRODUCT SHOWCASE
-      ================================================== */}
-
-      <section className="relative overflow-hidden border-b border-slate-200/70 bg-white py-20 sm:py-28">
-
-        {/* Background decoration */}
-        <div className="pointer-events-none absolute -right-40 top-10 h-[420px] w-[420px] rounded-full bg-teal-50/70 blur-[100px]" />
-        <div className="pointer-events-none absolute -left-40 bottom-0 h-[350px] w-[350px] rounded-full bg-slate-100/80 blur-[100px]" />
-
-        <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-
-          {/* Section Heading */}
-
+      {/* ================= 7. CONNECTED HEALTHCARE WORKFLOW (#workflow) ================= */}
+      <section
+        id="workflow"
+        className="bg-white border-b border-[#E5EDF1] py-20 sm:py-24 lg:py-32"
+      >
+        <div className="max-w-[1320px] mx-auto px-6 lg:px-10">
           <motion.div
-            initial="hidden"
-            whileInView="visible"
-            viewport={{ once: true }}
-            variants={fadeUp}
-            className="mb-12 flex flex-col justify-between gap-7 lg:flex-row lg:items-end"
+            {...reveal(0)}
+            className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-end mb-16 sm:mb-20"
           >
-            <div className="max-w-2xl">
-              <SectionLabel>
-                Inside MedNexus
-              </SectionLabel>
-
-              <h2 className="mt-5 font-display text-3xl font-extrabold leading-[1.15] tracking-[-0.045em] text-slate-950 sm:text-4xl lg:text-[46px]">
-                Everything your hospital needs.
-                <span className="block text-teal-700">
-                  All in one workspace.
-                </span>
+            <div className="lg:col-span-8">
+              <p className="text-[11px] font-semibold tracking-[0.18em] uppercase text-[#147F80] mb-3.5">
+                CONNECTED HEALTHCARE WORKFLOW
+              </p>
+              <h2 className="text-[32px] sm:text-[42px] lg:text-[48px] font-semibold tracking-[-0.032em] leading-[1.08] text-[#172B3A]">
+                Continuous Care Without Handoff Gaps.
               </h2>
+            </div>
+            <div className="lg:col-span-4 lg:text-right">
+              <p className="text-[15px] leading-[1.65] text-[#526577]">
+                From initial check-in through clinical services and final settlement,
+                every team works from the same verified patient timeline.
+              </p>
+            </div>
+          </motion.div>
 
-              <p className="mt-5 max-w-xl text-sm leading-7 text-slate-500 sm:text-base">
-                Experience a unified hospital management platform
-                designed to simplify clinical workflows, improve
-                operational visibility, and bring every department
-                together.
+          {/* 6-Stage Connected Horizontal Grid */}
+          <div className="relative">
+            {shouldReduceMotion ? (
+              <div
+                aria-hidden="true"
+                className="hidden lg:block absolute top-[20px] left-0 right-0 h-px bg-[#147F80]/35"
+              />
+            ) : (
+              <motion.div
+                aria-hidden="true"
+                initial={{ scaleX: 0 }}
+                whileInView={{ scaleX: 1 }}
+                viewport={{ once: true, amount: 0.25 }}
+                transition={{ duration: 0.9, ease: EASE_OUT }}
+                style={{ originX: 0 }}
+                className="hidden lg:block absolute top-[20px] left-0 right-0 h-[1.5px] bg-[#147F80]/30"
+              />
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-10 gap-y-12">
+              {CONNECTED_WORKFLOW_STAGES.map((item, idx) => {
+                const Icon = item.icon;
+                const isLast = idx === CONNECTED_WORKFLOW_STAGES.length - 1;
+                return (
+                  <motion.div
+                    key={item.step}
+                    {...reveal(idx * 0.06)}
+                    className="relative group"
+                  >
+                    {/* Node Header Bar */}
+                    <div className="flex items-center justify-between gap-3 mb-5">
+                      <div className="inline-flex items-center gap-3 bg-white pr-3 relative z-10">
+                        <span className="w-10 h-10 rounded-full border border-[#DCE5EA] group-hover:border-[#147F80] bg-white flex items-center justify-center text-[#147F80] transition-colors">
+                          <Icon className="w-4 h-4" />
+                        </span>
+                        <span className="text-[11px] font-semibold tracking-[0.14em] text-[#64748B] tabular-nums">
+                          STEP {item.step}
+                        </span>
+                      </div>
+
+                      {!isLast && (
+                        <ArrowRight
+                          aria-hidden="true"
+                          className="hidden lg:block w-4 h-4 text-[#CBD5E1] group-hover:text-[#147F80] transition-colors shrink-0"
+                        />
+                      )}
+                    </div>
+
+                    {/* Title & Detail */}
+                    <div className="border-t border-[#E5EDF1] pt-5">
+                      <h3 className="text-[14.5px] font-semibold tracking-[0.06em] uppercase text-[#172B3A] group-hover:text-[#147F80] transition-colors">
+                        {item.stage}
+                      </h3>
+                      <p className="mt-2.5 text-[14.5px] leading-[1.65] text-[#526577]">
+                        {item.summary}
+                      </p>
+                    </div>
+                  </motion.div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ================= ROLE-BASED WORKSPACES (#workspaces) ================= */}
+      <section
+        id="workspaces"
+        className="bg-[#FAFBFC] border-b border-[#E5EDF1] py-20 sm:py-24 lg:py-32"
+      >
+        <div className="max-w-[1320px] mx-auto px-6 lg:px-10">
+          <motion.div
+            {...reveal(0)}
+            className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-14"
+          >
+            <div className="max-w-[660px]">
+              <p className="text-[11px] font-semibold tracking-[0.18em] uppercase text-[#147F80] mb-3.5">
+                ROLE-BASED ACCESS
+              </p>
+              <h2 className="text-[32px] sm:text-[42px] lg:text-[48px] font-semibold tracking-[-0.032em] leading-[1.08] text-[#172B3A]">
+                One Platform. Four Focused Workspaces.
+              </h2>
+              <p className="mt-4 text-[15.5px] sm:text-[16.5px] leading-[1.65] text-[#526577]">
+                Each user enters a dedicated environment shaped around its clinical,
+                front-desk, or patient responsibilities.
               </p>
             </div>
 
             <Link
-              to="/dashboard"
-              className="group inline-flex w-fit items-center gap-3 rounded-xl bg-slate-950 px-5 py-3.5 text-xs font-semibold text-white shadow-lg shadow-slate-900/10 transition-all duration-300 hover:-translate-y-1 hover:bg-teal-700 hover:shadow-xl"
+              to="/portal"
+              className="group inline-flex items-center gap-2 text-[14px] font-medium text-[#172B3A] hover:text-[#147F80] border-b border-[#DCE5EA] hover:border-[#147F80] pb-1.5 shrink-0 self-start lg:self-auto transition-colors"
             >
-              Explore Dashboard
-
-              <ArrowUpRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+              <span>Open Workspace Selector</span>
+              <ArrowRight className="w-4 h-4 transition-transform duration-150 group-hover:translate-x-0.5" />
             </Link>
           </motion.div>
 
-          {/* Browser Frame */}
-
-          <motion.div
-            initial={{ opacity: 0, y: 30, scale: 0.985 }}
-            whileInView={{ opacity: 1, y: 0, scale: 1 }}
-            viewport={{ once: true, amount: 0.15 }}
-            transition={{ duration: 0.65, ease: 'easeOut' }}
-            className="overflow-hidden rounded-[22px] border border-slate-200 bg-white shadow-[0_35px_90px_-35px_rgba(15,23,42,0.25)]"
-          >
-
-            {/* Browser Header */}
-
-            <div className="flex items-center justify-between gap-4 border-b border-white/10 bg-[#101D2D] px-4 py-3.5 sm:px-6">
-
-              <div className="flex items-center gap-2">
-                <span className="h-2.5 w-2.5 rounded-full bg-rose-400" />
-                <span className="h-2.5 w-2.5 rounded-full bg-amber-400" />
-                <span className="h-2.5 w-2.5 rounded-full bg-emerald-400" />
+          {/* Asymmetrical Showcase Composition */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-stretch">
+            {/* LEFT: Featured Executive Dark Navy Block — ADMINISTRATOR */}
+            <motion.div
+              {...reveal(0.05)}
+              className="lg:col-span-6 rounded-2xl bg-[#102630] text-white overflow-hidden flex flex-col justify-between"
+            >
+              <div className="relative overflow-hidden">
+                <img
+                  src={adminOperationsImg}
+                  alt="Hospital administrator reviewing institutional operations and analytics on dual monitors"
+                  loading="lazy"
+                  className="w-full aspect-[16/9] object-cover object-center block"
+                />
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-[#102630] to-transparent"
+                />
               </div>
 
-              <div className="flex max-w-sm flex-1 items-center justify-center gap-2 rounded-lg border border-white/10 bg-white/[0.07] px-3 py-2">
-                <Lock className="h-3 w-3 shrink-0 text-teal-400" />
-
-                <span className="truncate font-mono text-[10px] text-slate-300 sm:text-[11px]">
-                  mednexus.hospital/dashboard
-                </span>
-              </div>
-
-              <div className="hidden items-center gap-2 rounded-full border border-emerald-400/20 bg-emerald-400/10 px-3 py-1.5 sm:inline-flex">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-
-                <span className="text-[10px] font-semibold text-emerald-300">
-                  Demo Preview
-                </span>
-              </div>
-
-            </div>
-
-            {/* Dashboard Content */}
-
-            <div className="bg-[#F5F8FA] p-4 sm:p-6 lg:p-7">
-
-              {/* Dashboard Header */}
-
-              <div className="mb-6 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+              <div className="p-8 sm:p-10 flex-1 flex flex-col justify-between">
                 <div>
-                  <div className="flex items-center gap-2">
-                    <h3 className="text-lg font-bold tracking-tight text-slate-900">
-                      Hospital Overview
-                    </h3>
-
-                    <span className="rounded-md bg-teal-50 px-2 py-1 text-[9px] font-bold uppercase tracking-wider text-teal-700">
-                      Admin
+                  <div className="flex items-center gap-2.5 text-[#5EEAD4] mb-4">
+                    <Building2 className="w-4 h-4" />
+                    <span className="text-[11px] font-semibold tracking-[0.18em] uppercase">
+                      ADMINISTRATOR
                     </span>
                   </div>
 
-                  <p className="mt-1 text-xs text-slate-500">
-                    Your hospital operations at a glance.
+                  <h3 className="text-[26px] sm:text-[30px] font-semibold tracking-[-0.025em] leading-[1.15] text-white">
+                    Administrator Workspace
+                  </h3>
+                  <p className="mt-3 text-[16px] font-medium text-[#E2EDF2] leading-[1.55]">
+                    Hospital administration and operational oversight.
+                  </p>
+                  <p className="mt-2.5 text-[14.5px] leading-[1.68] text-[#9FB8C3]">
+                    Centralizes patient registries, physician staffing, OP/IP workflows,
+                    bed capacity, laboratory and pharmacy coordination, billing, and
+                    permission governance.
                   </p>
                 </div>
 
-                <div className="inline-flex w-fit items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2">
-                  <Activity className="h-3.5 w-3.5 text-teal-600" />
+                <div className="mt-8 pt-6 border-t border-white/15 flex flex-wrap items-center justify-between gap-4">
+                  <Link
+                    to="/login?role=admin"
+                    className="group inline-flex items-center gap-2 h-11 px-6 rounded-full bg-[#147F80] hover:bg-[#19999B] text-[13.5px] font-medium text-white transition-colors"
+                  >
+                    <span>Sign In as Administrator</span>
+                    <ArrowRight className="w-4 h-4 transition-transform duration-150 group-hover:translate-x-0.5" />
+                  </Link>
 
-                  <span className="text-[10px] font-semibold text-slate-600">
-                    Operational Overview
-                  </span>
+                  <Link
+                    to="/portal"
+                    className="text-[13px] font-medium text-[#B8CED7] hover:text-white transition-colors"
+                  >
+                    Switch via Portal
+                  </Link>
                 </div>
               </div>
+            </motion.div>
 
-              {/* Statistics */}
-
-              <motion.div
-                variants={staggerContainer}
-                initial="hidden"
-                whileInView="visible"
-                viewport={{ once: true }}
-                className="grid grid-cols-2 gap-3 sm:grid-cols-2 lg:grid-cols-4"
-              >
-                <StatCard
-                  label="Total Patients"
-                  value={patients.length}
-                  description="Registered patient profiles"
-                  icon={Users}
-                  iconStyle="bg-teal-50 text-teal-700"
-                />
-
-                <StatCard
-                  label="Active Doctors"
-                  value={`${showcaseData.activeDoctors}/${doctors.length}`}
-                  description="Specialists on active duty"
-                  icon={Stethoscope}
-                  iconStyle="bg-blue-50 text-blue-700"
-                />
-
-                <StatCard
-                  label="Available Beds"
-                  value={showcaseData.availableBeds}
-                  description={`${showcaseData.occupiedBeds} beds currently occupied`}
-                  icon={Bed}
-                  iconStyle="bg-violet-50 text-violet-700"
-                />
-
-                <StatCard
-                  label="Revenue Collected"
-                  value={formatINR(showcaseData.paidTotal)}
-                  description="Total settled receipts"
-                  icon={IndianRupee}
-                  iconStyle="bg-emerald-50 text-emerald-700"
-                />
-              </motion.div>
-
-              {/* Dashboard Widgets */}
-
-              <div className="mt-5 grid grid-cols-1 gap-4 lg:grid-cols-12">
-
-                {/* Revenue Analytics */}
-
-                <div className="rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-5 lg:col-span-5">
-
-                  <div className="mb-5 flex items-start justify-between">
-                    <div>
-                      <h4 className="text-sm font-bold text-slate-900">
-                        Revenue Analytics
-                      </h4>
-
-                      <p className="mt-1 text-[11px] text-slate-500">
-                        Monthly hospital collections
-                      </p>
-                    </div>
-
-                    <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-teal-50 text-teal-700">
-                      <TrendingUp className="h-4 w-4" />
-                    </div>
-                  </div>
-
-                  <div className="h-[200px] w-full">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <BarChart
-                        data={HISTORICAL_MONTHLY_TRENDS}
-                        margin={{
-                          top: 5,
-                          right: 5,
-                          left: -15,
-                          bottom: 0,
-                        }}
-                      >
-                        <CartesianGrid
-                          strokeDasharray="3 5"
-                          stroke="#E9EEF3"
-                          vertical={false}
-                        />
-
-                        <XAxis
-                          dataKey="month"
-                          tick={{
-                            fontSize: 10,
-                            fill: '#94A3B8',
-                          }}
-                          axisLine={false}
-                          tickLine={false}
-                          dy={8}
-                        />
-
-                        <YAxis
-                          tick={{
-                            fontSize: 10,
-                            fill: '#94A3B8',
-                          }}
-                          axisLine={false}
-                          tickLine={false}
-                          tickFormatter={(value) =>
-                            `₹${value / 1000}k`
-                          }
-                        />
-
-                        <Tooltip
-                          formatter={(value) => [
-                            formatINR(value),
-                            'Revenue',
-                          ]}
-                          contentStyle={{
-                            borderRadius: '12px',
-                            border: '1px solid #E2E8F0',
-                            boxShadow:
-                              '0 10px 30px rgba(15,23,42,0.08)',
-                            fontSize: '11px',
-                          }}
-                          cursor={{
-                            fill: '#F1F5F9',
-                          }}
-                        />
-
-                        <Bar
-                          dataKey="revenue"
-                          fill="#0D9488"
-                          radius={[5, 5, 0, 0]}
-                          maxBarSize={30}
-                        />
-                      </BarChart>
-                    </ResponsiveContainer>
-                  </div>
-
-                </div>
-
-                {/* Appointment Schedule */}
-
-                <div className="rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-5 lg:col-span-4">
-
-                  <div className="mb-4 flex items-start justify-between">
-                    <div>
-                      <h4 className="text-sm font-bold text-slate-900">
-                        Appointment Schedule
-                      </h4>
-
-                      <p className="mt-1 text-[11px] text-slate-500">
-                        Upcoming consultations
-                      </p>
-                    </div>
-
-                    <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-50 text-blue-700">
-                      <CalendarClock className="h-4 w-4" />
-                    </div>
-                  </div>
-
-                  <div className="divide-y divide-slate-100">
-                    {appointments.slice(0, 4).length > 0 ? (
-                      appointments.slice(0, 4).map((appointment) => (
-                        <div
-                          key={appointment.id}
-                          className="flex items-center justify-between gap-2 py-3"
-                        >
-                          <div className="min-w-0">
-                            <p className="truncate text-xs font-semibold text-slate-800">
-                              {getPatientById(appointment.patientId)?.fullName ||
-                                appointment.patientId}
-                            </p>
-
-                            <p className="mt-1 truncate text-[10px] text-slate-500">
-                              {getDoctorById(appointment.doctorId)?.name ||
-                                'Doctor'}{' '}
-                              · {appointment.timeSlot}
-                            </p>
-                          </div>
-
-                          <div className="shrink-0">
-                            <Badge status={appointment.status} />
-                          </div>
-                        </div>
-                      ))
-                    ) : (
-                      <EmptyState message="No appointments available." />
-                    )}
-                  </div>
-
-                </div>
-
-                {/* Activity Feed */}
-
-                <div className="rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-5 lg:col-span-3">
-
-                  <div className="mb-4 flex items-start justify-between">
-                    <div>
-                      <h4 className="text-sm font-bold text-slate-900">
-                        Recent Activity
-                      </h4>
-
-                      <p className="mt-1 text-[11px] text-slate-500">
-                        Hospital updates
-                      </p>
-                    </div>
-
-                    <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700">
-                      <Activity className="h-4 w-4" />
-                    </div>
-                  </div>
-
-                  <div className="space-y-4">
-                    {activities.slice(0, 4).length > 0 ? (
-                      activities.slice(0, 4).map((activity) => (
-                        <div
-                          key={activity.id}
-                          className="relative border-l-2 border-teal-100 pl-3"
-                        >
-                          <span className="absolute -left-[5px] top-1 h-2 w-2 rounded-full bg-teal-500 ring-4 ring-white" />
-
-                          <p className="truncate text-[11px] font-semibold text-slate-800">
-                            {activity.title}
-                          </p>
-
-                          <p className="mt-1 line-clamp-2 text-[10px] leading-relaxed text-slate-500">
-                            {activity.description}
-                          </p>
-                        </div>
-                      ))
-                    ) : (
-                      <EmptyState message="No recent activity." />
-                    )}
-                  </div>
-
-                </div>
-
-              </div>
-
-              {/* Bottom Dashboard Footer */}
-
-              <div className="mt-5 flex flex-col justify-between gap-3 rounded-xl border border-slate-200/80 bg-white px-4 py-3 sm:flex-row sm:items-center">
-                <div className="flex items-center gap-2">
-                  <ShieldCheck className="h-4 w-4 text-teal-600" />
-
-                  <span className="text-[10px] font-medium text-slate-600">
-                    Centralized hospital management workspace
-                  </span>
-                </div>
-
-                <div className="flex items-center gap-2 text-[10px] font-medium text-slate-400">
-                  <Clock3 className="h-3.5 w-3.5" />
-                  Demo data preview
-                </div>
-              </div>
-
-            </div>
-          </motion.div>
-        </div>
-      </section>
-
-      {/* ==================================================
-          HOW IT WORKS
-      ================================================== */}
-
-      <section
-        id="solutions"
-        className="relative overflow-hidden border-b border-slate-200/70 bg-[#F7F9FB] py-20 sm:py-28"
-      >
-
-        <div className="pointer-events-none absolute -top-40 left-1/2 h-[400px] w-[600px] -translate-x-1/2 rounded-full bg-teal-100/40 blur-[120px]" />
-
-        <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-
-          {/* Heading */}
-
-          <motion.div
-            initial="hidden"
-            whileInView="visible"
-            viewport={{ once: true }}
-            variants={fadeUp}
-            className="mx-auto mb-16 max-w-2xl text-center"
-          >
-            <SectionLabel>
-              How It Works
-            </SectionLabel>
-
-            <h2 className="mt-5 font-display text-3xl font-extrabold leading-tight tracking-[-0.04em] text-slate-950 sm:text-4xl lg:text-[44px]">
-              From disconnected tasks to
-              <span className="block text-teal-700">
-                connected healthcare.
-              </span>
-            </h2>
-
-            <p className="mt-5 text-sm leading-7 text-slate-500 sm:text-base">
-              MedNexus brings every part of hospital administration
-              into one streamlined system. Simple workflows.
-              Better visibility. Smoother operations.
-            </p>
-          </motion.div>
-
-          {/* Three Steps */}
-
-          <div className="relative">
-
-            {/* Connecting Line */}
-
-            <div className="absolute left-[16.66%] right-[16.66%] top-[38px] hidden h-px bg-gradient-to-r from-teal-200 via-teal-400 to-teal-200 lg:block" />
-
-            <motion.div
-              variants={staggerContainer}
-              initial="hidden"
-              whileInView="visible"
-              viewport={{ once: true, amount: 0.15 }}
-              className="grid grid-cols-1 gap-5 lg:grid-cols-3 lg:gap-7"
-            >
-              {THREE_STEPS.map((step) => {
-                const Icon = step.icon;
-
+            {/* RIGHT: Open Architectural Rows — DOCTOR, RECEPTIONIST, PATIENT */}
+            <div className="lg:col-span-6 border-t border-[#E5EDF1] flex flex-col justify-between divide-y divide-[#E5EDF1]">
+              {SECONDARY_WORKSPACES.map((ws, idx) => {
+                const Icon = ws.icon;
                 return (
                   <motion.div
-                    key={step.number}
-                    variants={fadeUp}
-                    transition={{ duration: 0.5 }}
-                    className="group relative flex flex-col rounded-[22px] border border-slate-200/80 bg-white p-6 shadow-[0_5px_25px_-18px_rgba(15,23,42,0.2)] transition-all duration-300 hover:-translate-y-2 hover:border-teal-200 hover:shadow-[0_25px_50px_-25px_rgba(15,23,42,0.22)] sm:p-7"
+                    key={ws.role}
+                    {...reveal(0.08 + idx * 0.05)}
+                    className={`group flex-1 flex flex-col justify-center py-7 sm:py-8 pl-5 sm:pl-6 border-l-2 border-transparent transition-all duration-200 hover:bg-white/80 ${ws.accentBar}`}
                   >
-
-                    {/* Card Top */}
-
-                    <div className="mb-7 flex items-center justify-between">
-
-                      <div className="relative z-10 flex h-[54px] w-[54px] items-center justify-center rounded-2xl border border-teal-100 bg-teal-50 text-teal-700 transition-all duration-300 group-hover:bg-teal-700 group-hover:text-white">
-                        <Icon className="h-6 w-6" />
-                      </div>
-
-                      <span className="font-display text-4xl font-extrabold tracking-tight text-slate-100 transition-colors group-hover:text-teal-100">
-                        {step.number}
-                      </span>
-                    </div>
-
-                    {/* Content */}
-
-                    <div className="mb-2">
-                      <span className="text-[9px] font-bold tracking-[0.18em] text-teal-700">
-                        {step.label}
-                      </span>
-
-                      <h3 className="mt-2 text-xl font-bold tracking-tight text-slate-900">
-                        {step.title}
-                      </h3>
-                    </div>
-
-                    <p className="mt-2 text-sm leading-7 text-slate-500">
-                      {step.desc}
-                    </p>
-
-                    {/* Highlights */}
-
-                    <div className="mt-6 space-y-3">
-                      {step.highlights.map((highlight) => (
-                        <div
-                          key={highlight}
-                          className="flex items-center gap-2.5"
-                        >
-                          <CheckCircle2 className="h-4 w-4 shrink-0 text-teal-600" />
-
-                          <span className="text-xs font-medium text-slate-600">
-                            {highlight}
+                    <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+                      <div className="max-w-[440px]">
+                        <div className="flex items-center gap-2 mb-2">
+                          <Icon className={`w-4 h-4 ${ws.eyebrowColor}`} />
+                          <span
+                            className={`text-[11px] font-semibold tracking-[0.16em] uppercase ${ws.eyebrowColor}`}
+                          >
+                            {ws.label}
                           </span>
                         </div>
-                      ))}
-                    </div>
 
-                    {/* Footer */}
+                        <h3 className="text-[21px] sm:text-[23px] font-semibold tracking-[-0.02em] text-[#172B3A]">
+                          {ws.title}
+                        </h3>
 
-                    <div className="mt-auto pt-7">
-                      <div className="mb-4 h-px bg-slate-100" />
+                        <p className="mt-2 text-[14.5px] font-medium text-[#334758] leading-snug">
+                          {ws.description}
+                        </p>
+                        <p className="mt-1.5 text-[13.5px] leading-[1.6] text-[#64748B]">
+                          {ws.detail}
+                        </p>
+                      </div>
 
                       <Link
-                        to={step.route}
-                        className="group/link inline-flex items-center gap-2 text-xs font-bold text-teal-700 transition-colors hover:text-slate-950"
+                        to={ws.route}
+                        className="inline-flex items-center gap-2 text-[13.5px] font-medium text-[#172B3A] group-hover:text-[#147F80] shrink-0 sm:pt-1 transition-colors"
                       >
-                        Explore Workflow
-
-                        <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover/link:translate-x-1" />
+                        <span>{ws.cta}</span>
+                        <ArrowRight className="w-4 h-4 transition-transform duration-150 group-hover:translate-x-1" />
                       </Link>
                     </div>
-
                   </motion.div>
                 );
               })}
-            </motion.div>
+            </div>
           </div>
-
-          {/* ==================================================
-              PATIENT JOURNEY
-          ================================================== */}
-
-          <motion.div
-            initial={{ opacity: 0, y: 25 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.55 }}
-            className="mt-20 overflow-hidden rounded-[24px] border border-slate-200/80 bg-white shadow-[0_15px_45px_-30px_rgba(15,23,42,0.2)]"
-          >
-
-            {/* Journey Header */}
-
-            <div className="flex flex-col justify-between gap-3 border-b border-slate-100 px-6 py-6 sm:flex-row sm:items-center sm:px-8">
-
-              <div>
-                <div className="flex items-center gap-2">
-                  <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-teal-50 text-teal-700">
-                    <Workflow className="h-4 w-4" />
-                  </div>
-
-                  <h3 className="text-base font-bold tracking-tight text-slate-900">
-                    The Patient Journey
-                  </h3>
-                </div>
-
-                <p className="mt-2 text-xs leading-relaxed text-slate-500">
-                  One connected journey, from registration to discharge.
-                </p>
-              </div>
-
-              <span className="w-fit rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-[10px] font-semibold text-slate-500">
-                6 Connected Stages
-              </span>
-
-            </div>
-
-            {/* Journey Stages */}
-
-            <div className="grid grid-cols-2 gap-3 p-5 sm:grid-cols-3 sm:p-7 lg:grid-cols-6">
-
-              {CLINICAL_JOURNEY.map((stage, index) => {
-                const Icon = stage.icon;
-
-                return (
-                  <Link
-                    key={stage.label}
-                    to={stage.route}
-                    className="group relative flex flex-col items-center rounded-2xl border border-slate-100 bg-[#F8FAFC] px-3 py-5 text-center transition-all duration-300 hover:-translate-y-1 hover:border-teal-200 hover:bg-teal-50/50 hover:shadow-lg hover:shadow-teal-900/5"
-                  >
-
-                    <div className="absolute right-3 top-3 text-[10px] font-bold text-slate-300 transition-colors group-hover:text-teal-600">
-                      0{index + 1}
-                    </div>
-
-                    <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 shadow-sm transition-all duration-300 group-hover:border-teal-600 group-hover:bg-teal-700 group-hover:text-white">
-                      <Icon className="h-5 w-5" />
-                    </div>
-
-                    <span className="mt-3 text-[11px] font-bold leading-relaxed text-slate-700 transition-colors group-hover:text-teal-800">
-                      {stage.label}
-                    </span>
-
-                    <ArrowUpRight className="mt-2 h-3.5 w-3.5 text-slate-300 transition-all group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-teal-600" />
-
-                  </Link>
-                );
-              })}
-
-            </div>
-          </motion.div>
-
         </div>
       </section>
     </>

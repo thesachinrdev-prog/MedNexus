@@ -1,332 +1,139 @@
-import React, { useMemo } from 'react';
+import React, { useRef } from 'react';
 import { Link } from 'react-router-dom';
-import { motion } from 'framer-motion';
-import heroImage from '../../assets/landing/Mednexus_LandingPage.png';
-
-import {
-  ArrowRight,
-  ArrowUpRight,
-  Activity,
-  Bed,
-  Users,
-  Stethoscope,
-  CheckCircle2,
-  Clock3,
-  ShieldCheck,
-  HeartPulse,
-} from 'lucide-react';
-
-import { useHospital } from '../../context/HospitalContext';
-import { formatINR } from '../../utils/formatters';
-
-
-
-const fadeUp = {
-  hidden: {
-    opacity: 0,
-    y: 22,
-  },
-  visible: {
-    opacity: 1,
-    y: 0,
-    transition: {
-      duration: 0.7,
-      ease: [0.22, 1, 0.36, 1],
-    },
-  },
-};
-
-const stagger = {
-  hidden: {},
-  visible: {
-    transition: {
-      staggerChildren: 0.12,
-    },
-  },
-};
+import { motion, useReducedMotion, useScroll, useTransform } from 'framer-motion';
+import { ArrowRight } from 'lucide-react';
+import heroConsultationImg from '../../assets/landing/doctor-consultation.jpg';
+import { scrollToLandingSection } from './LandingNavbar';
+import { EASE_OUT } from '../../utils/motion';
 
 export default function HeroSection() {
-  const {
-    patients,
-    doctors,
-    beds,
-    appointments,
-    invoices,
-  } = useHospital();
+  const shouldReduceMotion = useReducedMotion();
+  const sectionRef = useRef(null);
 
-  const stats = useMemo(() => {
-    const availableBeds = beds.filter(
-      (bed) => bed.status === 'Available'
-    ).length;
+  const { scrollYProgress } = useScroll({
+    target: sectionRef,
+    offset: ['start start', 'end start'],
+  });
+  const imageY = useTransform(scrollYProgress, [0, 1], [0, 28]);
 
-    const completedAppointments = appointments.filter(
-      (appointment) => appointment.status === 'Completed'
-    ).length;
+  const textEntrance = (delay = 0) =>
+    shouldReduceMotion
+      ? {}
+      : {
+          initial: { opacity: 0, y: 18 },
+          animate: { opacity: 1, y: 0 },
+          transition: { duration: 0.48, delay, ease: EASE_OUT },
+        };
 
-    const upcomingAppointments = appointments.filter(
-      (appointment) => appointment.status === 'Upcoming'
-    ).length;
-
-    const revenue = invoices.reduce(
-      (sum, invoice) =>
-        sum + (Number(invoice.paidAmount) || 0),
-      0
-    );
-
-    const doctorsOnDuty = doctors.filter(
-      (doctor) => doctor.status !== 'On Leave'
-    ).length;
-
-    return {
-      availableBeds,
-      completedAppointments,
-      upcomingAppointments,
-      doctorsOnDuty,
-      revenue,
-    };
-  }, [beds, appointments, doctors, invoices]);
-
-  const scrollTo = (id) => {
-    document.getElementById(id)?.scrollIntoView({
-      behavior: 'smooth',
-      block: 'start',
-    });
-  };
+  const imageEntrance = shouldReduceMotion
+    ? {}
+    : {
+        initial: { opacity: 0, scale: 0.985 },
+        animate: { opacity: 1, scale: 1 },
+        transition: { duration: 0.65, delay: 0.1, ease: EASE_OUT },
+      };
 
   return (
     <section
+      ref={sectionRef}
       id="home"
-      className="relative overflow-hidden bg-[#FAFCFB] pt-28 pb-16 sm:pt-32 sm:pb-24 lg:pt-36 lg:pb-28"
+      className="relative overflow-hidden bg-[#FAFBFC] border-b border-[#E5EDF1]"
     >
-      {/* Subtle background atmosphere */}
-      <div className="pointer-events-none absolute inset-0">
-        <div className="absolute -top-40 right-0 h-[500px] w-[500px] rounded-full bg-teal-100/40 blur-[140px]" />
-        <div className="absolute bottom-0 left-0 h-[350px] w-[350px] rounded-full bg-emerald-50/60 blur-[120px]" />
-      </div>
-
-      <div className="relative mx-auto grid max-w-[1440px] items-center gap-14 px-5 sm:px-8 lg:grid-cols-[0.88fr_1.12fr] lg:gap-16 lg:px-12 xl:px-16">
-
-        {/* LEFT: CONTENT */}
-        <motion.div
-          variants={stagger}
-          initial="hidden"
-          animate="visible"
-          className="relative z-10 max-w-[570px]"
-        >
-          {/* Eyebrow */}
-          <motion.div
-            variants={fadeUp}
-            className="mb-7 inline-flex items-center gap-2.5"
-          >
-            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-teal-50">
-              <HeartPulse
-                size={15}
-                className="text-teal-700"
-              />
-            </span>
-
-            <span className="text-[10px] font-bold uppercase tracking-[0.19em] text-teal-800 sm:text-[11px]">
-              Healthcare Intelligence
-            </span>
-
-            <span className="h-px w-8 bg-teal-200" />
-          </motion.div>
-
-          {/* Main heading */}
-          <motion.div variants={fadeUp}>
-            <h1 className="text-[2.9rem] font-semibold leading-[1.06] tracking-[-0.065em] text-[#101B2B] sm:text-6xl lg:text-[4.3rem] xl:text-[4.75rem]">
-              Better care
-              <br />
-              begins with
-              <br />
-
-              <span className="relative inline-block text-teal-700">
-                better
-                <span className="absolute -bottom-1 left-0 h-[3px] w-[72%] rounded-full bg-teal-500/40" />
-              </span>{' '}
-              connections.
-            </h1>
-          </motion.div>
-
-          {/* Description */}
-          <motion.p
-            variants={fadeUp}
-            className="mt-7 max-w-[470px] text-sm leading-7 text-slate-600 sm:text-[15px] sm:leading-8"
-          >
-            A connected hospital management platform that
-            brings patient records, medical teams, appointments,
-            inpatient workflows and hospital operations into
-            one seamless experience.
-          </motion.p>
-
-          {/* Actions */}
-          <motion.div
-            variants={fadeUp}
-            className="mt-9 flex flex-col gap-3 sm:flex-row sm:items-center"
-          >
-            <Link
-              to="/dashboard"
-              className="group inline-flex items-center justify-center gap-3 rounded-xl bg-[#101B2B] px-6 py-3.5 text-sm font-semibold text-white shadow-lg shadow-slate-900/10 transition-all duration-300 hover:-translate-y-1 hover:bg-teal-700 hover:shadow-xl hover:shadow-teal-900/15"
+      <div className="max-w-[1320px] mx-auto px-6 lg:px-10 pt-14 pb-20 sm:pt-20 sm:pb-24 lg:pt-24 lg:pb-28">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-14 items-center">
+          {/* LEFT EDITORIAL NARRATIVE */}
+          <div className="lg:col-span-6">
+            <motion.p
+              {...textEntrance(0)}
+              className="text-[11px] font-semibold tracking-[0.18em] uppercase text-[#147F80] mb-6"
             >
-              Explore Dashboard
+              CONNECTED HEALTHCARE INTELLIGENCE
+            </motion.p>
 
-              <ArrowRight
-                size={16}
-                className="transition-transform duration-300 group-hover:translate-x-1"
-              />
-            </Link>
-
-            <button
-              type="button"
-              onClick={() => scrollTo('modules')}
-              className="group inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-6 py-3.5 text-sm font-semibold text-slate-700 transition-all duration-300 hover:border-teal-200 hover:text-teal-700"
+            <motion.h1
+              {...textEntrance(0.06)}
+              className="text-[40px] sm:text-[52px] lg:text-[60px] font-semibold tracking-[-0.038em] leading-[1.05] text-[#172B3A]"
             >
-              Discover Modules
+              Better Healthcare Begins With{' '}
+              <span className="text-[#147F80]">Better Connections.</span>
+            </motion.h1>
 
-              <ArrowUpRight
-                size={16}
-                className="transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
-              />
-            </button>
-          </motion.div>
+            <motion.p
+              {...textEntrance(0.12)}
+              className="mt-7 text-[16.5px] sm:text-[18px] leading-[1.68] text-[#526577] max-w-[530px]"
+            >
+              One connected hospital management platform bringing patients,
+              doctors, appointments, medical records, and hospital operations
+              together through a unified digital experience.
+            </motion.p>
 
-          {/* Trust statement */}
-          <motion.div
-            variants={fadeUp}
-            className="mt-7 flex items-center gap-3"
-          >
-            <div className="flex -space-x-2">
-              <div className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-[#FAFCFB] bg-teal-100">
-                <Stethoscope size={13} className="text-teal-700" />
-              </div>
+            <motion.div
+              {...textEntrance(0.18)}
+              className="mt-10 flex flex-wrap items-center gap-6"
+            >
+              <Link
+                to="/portal"
+                className="group inline-flex items-center justify-center gap-2.5 h-12 px-7 rounded-full bg-[#172B3A] hover:bg-[#147F80] text-[14.5px] font-medium text-white transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#147F80]/50"
+              >
+                <span>Explore Platform</span>
+                <ArrowRight className="w-4 h-4 transition-transform duration-150 group-hover:translate-x-0.5" />
+              </Link>
 
-              <div className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-[#FAFCFB] bg-slate-200">
-                <Users size={13} className="text-slate-700" />
-              </div>
+              <button
+                type="button"
+                onClick={() => scrollToLandingSection('modules')}
+                className="group inline-flex items-center gap-2 py-2 text-[14.5px] font-medium text-[#172B3A] hover:text-[#147F80] border-b border-[#DCE5EA] hover:border-[#147F80] transition-colors focus:outline-none"
+              >
+                <span>Discover Modules</span>
+                <ArrowRight className="w-3.5 h-3.5 opacity-70 transition-transform duration-150 group-hover:translate-x-0.5" />
+              </button>
+            </motion.div>
 
-              <div className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-[#FAFCFB] bg-emerald-100">
-                <HeartPulse size={13} className="text-emerald-700" />
-              </div>
-            </div>
-
-            <p className="text-[11px] leading-5 text-slate-500">
-              Designed around people.
-              <br />
-              Built for better hospital operations.
-            </p>
-          </motion.div>
-
-          {/* Divider */}
-          <motion.div
-            variants={fadeUp}
-            className="my-9 h-px w-full max-w-md bg-slate-200"
-          />
-
-          {/* Dynamic highlights */}
-          <motion.div
-            variants={fadeUp}
-            className="grid max-w-md grid-cols-3 gap-4"
-          >
-            <div>
-              <div className="flex items-center gap-2">
-                <Users size={16} className="text-teal-700" />
-
-                <span className="text-xl font-bold tracking-tight text-slate-900">
-                  {patients.length}
-                </span>
-              </div>
-
-              <p className="mt-1 text-[10px] font-medium text-slate-500 sm:text-xs">
+            {/* Minimal Unboxed Role Attribution Strip */}
+            <motion.div
+              {...textEntrance(0.24)}
+              className="mt-14 pt-6 border-t border-[#E5EDF1] flex flex-wrap items-center gap-x-5 gap-y-2 text-[12.5px] font-medium text-[#64748B]"
+            >
+              <span className="uppercase tracking-[0.12em] text-[11px] font-semibold text-[#172B3A]">
+                Workspaces
+              </span>
+              <Link to="/login?role=admin" className="hover:text-[#147F80] transition-colors">
+                Administrators
+              </Link>
+              <span className="text-[#CBD5E1]" aria-hidden="true">/</span>
+              <Link to="/login?role=doctor" className="hover:text-[#147F80] transition-colors">
+                Doctors
+              </Link>
+              <span className="text-[#CBD5E1]" aria-hidden="true">/</span>
+              <Link to="/login?role=receptionist" className="hover:text-[#147F80] transition-colors">
+                Receptionists
+              </Link>
+              <span className="text-[#CBD5E1]" aria-hidden="true">/</span>
+              <Link to="/login?role=patient" className="hover:text-[#147F80] transition-colors">
                 Patients
-              </p>
-            </div>
-
-            <div className="border-l border-slate-200 pl-4">
-              <div className="flex items-center gap-2">
-                <Bed size={16} className="text-teal-700" />
-
-                <span className="text-xl font-bold tracking-tight text-slate-900">
-                  {beds.length}
-                </span>
-              </div>
-
-              <p className="mt-1 text-[10px] font-medium text-slate-500 sm:text-xs">
-                Hospital Beds
-              </p>
-            </div>
-
-            <div className="border-l border-slate-200 pl-4">
-              <div className="flex items-center gap-2">
-                <Activity size={16} className="text-teal-700" />
-
-                <span className="text-xl font-bold tracking-tight text-slate-900">
-                  {doctors.length}
-                </span>
-              </div>
-
-              <p className="mt-1 text-[10px] font-medium text-slate-500 sm:text-xs">
-                Medical Staff
-              </p>
-            </div>
-          </motion.div>
-        </motion.div>
-
-        {/* RIGHT: REAL HEALTHCARE PHOTOGRAPH */}
-        <motion.div
-          initial={{
-            opacity: 0,
-            y: 28,
-            scale: 0.985,
-          }}
-          animate={{
-            opacity: 1,
-            y: 0,
-            scale: 1,
-          }}
-          transition={{
-            duration: 0.9,
-            delay: 0.15,
-            ease: [0.22, 1, 0.36, 1],
-          }}
-          className="relative mx-auto w-full max-w-[700px] lg:ml-auto"
-        >
-          {/* Image container */}
-          <div className="group relative aspect-[1.08/1] overflow-hidden rounded-[26px] bg-slate-200 shadow-[0_30px_80px_-35px_rgba(15,23,42,0.32)] sm:aspect-[1.15/1] lg:aspect-[0.98/1]">
-            <img
-              src={heroImage}
-              alt="Doctor consulting with a patient in a modern healthcare setting"
-              fetchpriority="high"
-              className="h-full w-full object-cover object-center transition-transform duration-[1200ms] ease-out group-hover:scale-[1.035]"
-            />
-
-            {/* Natural photographic contrast */}
-            <div className="absolute inset-0 bg-gradient-to-t from-[#0B1B24]/65 via-transparent to-transparent" />
-
-            <div className="absolute inset-0 rounded-[26px] ring-1 ring-inset ring-black/[0.04]" />
-
-            {/* Image caption */}
-            <div className="absolute bottom-0 left-0 right-0 p-6 sm:p-8">
-              <div className="max-w-[390px]">
-                
-
-                <h2 className="mt-4 text-2xl font-semibold leading-tight tracking-tight text-white sm:text-3xl">
-                  Technology that
-                  supports human care.
-                </h2>
-
-                <p className="mt-2 max-w-xs text-xs leading-6 text-white/75">
-                  Bringing people, information and hospital
-                  operations closer together.
-                </p>
-              </div>
-            </div>
+              </Link>
+            </motion.div>
           </div>
 
-          {/* Floating operations card */}
-          
-
-          
-        </motion.div>
+          {/* RIGHT FULL-SCALE EDITORIAL PHOTOGRAPHY */}
+          <motion.div
+            {...imageEntrance}
+            className="lg:col-span-6"
+          >
+            <div className="relative overflow-hidden rounded-2xl bg-[#EAEFF2]">
+              <motion.img
+                src={heroConsultationImg}
+                alt="Physician reviewing digital patient records on a clinical tablet with a patient during consultation"
+                style={shouldReduceMotion ? undefined : { y: imageY }}
+                className="w-full aspect-[4/3] lg:aspect-[13/11] object-cover object-center scale-[1.03] block"
+              />
+            </div>
+            <div className="mt-3.5 flex items-center justify-between text-[12px] text-[#64748B]">
+              <span>Clinical consultation &amp; coordinated outpatient care</span>
+              <span className="font-medium text-[#172B3A]">MedNexus Healthcare Intelligence</span>
+            </div>
+          </motion.div>
+        </div>
       </div>
     </section>
   );

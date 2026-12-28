@@ -1,8 +1,10 @@
 import React, { useMemo, useState } from 'react';
-import { Pill, Eye } from 'lucide-react';
+import jsPDF from 'jspdf';
+import { Pill, Eye, Download } from 'lucide-react';
 import { useHospital } from '../../../context/HospitalContext';
 import { useUser } from '../../../context/UserContext';
 import PageHeader from '../../../components/common/PageHeader';
+import SearchInput from '../../../components/common/SearchInput';
 import Avatar from '../../../components/common/Avatar';
 import Badge from '../../../components/common/Badge';
 import MedicineThumb from '../../../components/common/MedicineThumb';
@@ -11,6 +13,7 @@ import { formatDate } from '../../../utils/formatters';
 import {
   CARD,
   CARD_INTERACTIVE,
+  PRIMARY_BUTTON,
   PatientReveal,
   PatientFilterBar,
   EmptyMessage,
@@ -19,10 +22,51 @@ import {
 
 export default function PatientMedications() {
   const { activePatientId } = useUser();
-  const { prescriptions, getDoctorById } = useHospital();
+  const { settings, patients, prescriptions, getDoctorById } = useHospital();
 
   const [statusFilter, setStatusFilter] = useState('All');
+  const [search, setSearch] = useState('');
   const [selectedRx, setSelectedRx] = useState(null);
+
+  const patient = patients.find((p) => p.id === activePatientId);
+
+  const downloadPrescriptionPdf = (rx) => {
+    const doc = new jsPDF();
+    const doctor = getDoctorById(rx.doctorId);
+    doc.setFontSize(16);
+    doc.setTextColor(23, 43, 58);
+    doc.text(settings?.hospitalName || 'MedNexus Medical Centre', 14, 22);
+    doc.setFontSize(11);
+    doc.setTextColor(20, 127, 128);
+    doc.text('Outpatient Clinical Prescription', 14, 30);
+
+    doc.setFontSize(10);
+    doc.setTextColor(23, 43, 58);
+    const rows = [
+      ['Prescription ID', rx.id],
+      ['Issued Date', formatDate(rx.prescribedDate)],
+      ['Patient', `${patient?.fullName || activePatientId} (${activePatientId})`],
+      ['Prescribing Doctor', `${doctor?.name || rx.doctorId} (${doctor?.specialization || 'Physician'})`],
+      ['Medication', rx.medication],
+      ['Dosage', rx.dosage || '—'],
+      ['Frequency', rx.frequency || '—'],
+      ['Duration', rx.duration || '—'],
+      ['Status', rx.status],
+      ['Instructions', rx.instructions || 'Take strictly as directed by your clinician.'],
+    ];
+    let y = 44;
+    rows.forEach(([k, v]) => {
+      doc.setFont(undefined, 'bold');
+      doc.text(`${k}:`, 14, y);
+      doc.setFont(undefined, 'normal');
+      doc.text(String(v), 64, y, { maxWidth: 132 });
+      y += 9;
+    });
+    doc.setFontSize(8.5);
+    doc.setTextColor(100, 116, 139);
+    doc.text('Clinician-issued prescription record. Modifications are restricted.', 14, y + 8);
+    doc.save(`MedNexus_Prescription_${rx.id}.pdf`);
+  };
 
   const allMyRx = useMemo(
     () =>
@@ -32,13 +76,20 @@ export default function PatientMedications() {
     [prescriptions, activePatientId]
   );
 
-  const myRx = useMemo(
-    () =>
-      statusFilter === 'All'
-        ? allMyRx
-        : allMyRx.filter((r) => r.status === statusFilter),
-    [allMyRx, statusFilter]
-  );
+  const myRx = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return allMyRx.filter((r) => {
+      const matchTab = statusFilter === 'All' || r.status === statusFilter;
+      if (!matchTab) return false;
+      if (!q) return true;
+      const docName = getDoctorById(r.doctorId)?.name || '';
+      return (
+        r.id.toLowerCase().includes(q) ||
+        r.medication.toLowerCase().includes(q) ||
+        docName.toLowerCase().includes(q)
+      );
+    });
+  }, [allMyRx, statusFilter, search, getDoctorById]);
 
   const activeCount = allMyRx.filter((r) => r.status === 'Active').length;
   const completedCount = allMyRx.filter((r) => r.status === 'Completed').length;
@@ -59,6 +110,15 @@ export default function PatientMedications() {
         ]}
         activeId={statusFilter}
         onChange={setStatusFilter}
+        rightSlot={
+          <div className="w-56 sm:w-64">
+            <SearchInput
+              value={search}
+              onChange={setSearch}
+              placeholder="Search medicine, Rx ID or doctor..."
+            />
+          </div>
+        }
       />
 
       {myRx.length === 0 ? (
@@ -171,6 +231,18 @@ export default function PatientMedications() {
             : ''
         }
         size="md"
+        footer={
+          selectedRx && (
+            <button
+              type="button"
+              onClick={() => downloadPrescriptionPdf(selectedRx)}
+              className={PRIMARY_BUTTON}
+            >
+              <Download className="w-3.5 h-3.5" />
+              Download Prescription PDF
+            </button>
+          )
+        }
       >
         {selectedRx && (
           <div className="space-y-5">

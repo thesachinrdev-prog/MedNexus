@@ -44,6 +44,7 @@ export function computeMedicineStockStatus(med) {
   const reorder = Number(med.reorderLevel) || 20;
   if (qty <= 0) return 'Out of Stock';
   const daysToExpiry = dayjs(med.expiryDate).diff(dayjs(), 'day');
+  if (daysToExpiry <= 0) return 'Expired';
   if (daysToExpiry <= 45) return 'Expiring Soon';
   if (qty <= reorder) return 'Low Stock';
   return 'In Stock';

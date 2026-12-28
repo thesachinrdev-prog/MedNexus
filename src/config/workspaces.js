@@ -14,6 +14,7 @@ export const WORKSPACES = [
   {
     role: 'doctor',
     name: 'Doctor Workspace',
+    shortName: 'Doctor',
     category: 'CLINICAL CARE',
     description:
       'Deliver coordinated patient care through intelligent clinical workflows.',
@@ -28,7 +29,8 @@ export const WORKSPACES = [
   },
   {
     role: 'patient',
-    name: 'Patient Workspace',
+    name: 'Patient Portal',
+    shortName: 'Patient',
     category: 'PERSONAL HEALTHCARE',
     description:
       'Stay connected to your healthcare journey with accessible medical information.',
@@ -44,6 +46,7 @@ export const WORKSPACES = [
   {
     role: 'admin',
     name: 'Administrator Workspace',
+    shortName: 'Admin Portal',
     category: 'HOSPITAL OPERATIONS',
     description:
       'Manage hospital resources, teams and operational performance from one place.',
@@ -59,6 +62,7 @@ export const WORKSPACES = [
   {
     role: 'receptionist',
     name: 'Receptionist Workspace',
+    shortName: 'Reception',
     category: 'FRONT DESK OPERATIONS',
     description:
       'Coordinate patient registration, appointments and everyday front-desk activities.',

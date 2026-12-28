@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import dayjs from 'dayjs';
 import { CalendarDays, Clock } from 'lucide-react';
 import { useHospital } from '../../../context/HospitalContext';
@@ -9,6 +10,9 @@ import Badge from '../../../components/common/Badge';
 import { DocPage, DocSurface } from '../components/DoctorUI';
 
 export default function DoctorSchedulePage() {
+  const [searchParams] = useSearchParams();
+  const viewMode = searchParams.get('view');
+  const isAvailabilityFocus = viewMode === 'availability';
   const { activeDoctorId } = useUser();
   const { doctors, appointments, getPatientById, updateDoctor } = useHospital();
   const doctor = doctors.find((d) => d.id === activeDoctorId) || doctors[0];
@@ -31,8 +35,12 @@ export default function DoctorSchedulePage() {
   return (
     <DocPage>
       <PageHeader
-        title="My Schedule"
-        subtitle="Weekly outpatient shift timings, consultation rooms, and today's live slot occupancy."
+        title={isAvailabilityFocus ? 'Clinical Duty & Slot Availability' : 'My Schedule'}
+        subtitle={
+          isAvailabilityFocus
+            ? 'Manage live duty availability status and monitor open consultation slots for today.'
+            : "Weekly outpatient shift timings, consultation rooms, and today's live slot occupancy."
+        }
         actions={
           <select
             value={doctor.status}

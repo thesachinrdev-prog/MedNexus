@@ -2103,6 +2103,12 @@ export const INITIAL_PHARMACY_TRANSACTIONS = [
   { id: 'TXN-805', medicineId: 'MED-6008', medicineName: 'Neb. Budesonide 0.5mg Respules', type: 'Dispense', quantity: 12, unitPrice: 210, totalValue: 2520, party: 'Ward Nursing Station', reference: 'ADM-3010', date: d(-3), handledBy: 'Sr. Kavitha' },
 ];
 
+export const INITIAL_PURCHASE_ORDERS = [
+  { id: 'PO-2026-412', supplierId: 'SUP-01', supplierName: 'Sun Pharma Institutional Distributors', medicineId: 'MED-6003', medicineName: 'Atorvastatin 20mg (Atorva)', quantity: 200, unitPrice: 145, totalValue: 29000, orderDate: d(-4), expectedDate: d(-1), receivedDate: d(-1), status: 'Received' },
+  { id: 'PO-2026-413', supplierId: 'SUP-03', supplierName: 'Apollo Hospital Formulary Depot', medicineId: 'MED-6009', medicineName: 'Enoxaparin 40mg Injection', quantity: 60, unitPrice: 485, totalValue: 29100, orderDate: d(-1), expectedDate: d(1), receivedDate: '', status: 'Ordered' },
+  { id: 'PO-2026-414', supplierId: 'SUP-02', supplierName: 'Cipla MedSupply South Hub', medicineId: 'MED-6008', medicineName: 'Budesonide Respules 0.5mg', quantity: 80, unitPrice: 245, totalValue: 19600, orderDate: today, expectedDate: d(2), receivedDate: '', status: 'Ordered' },
+];
+
 export const INITIAL_USER_ACCOUNTS = [
   { id: 'USR-101', name: 'Dr. Venkatesh Natarajan', email: 'admin@mednexus.in', role: 'Admin', department: 'Hospital Administration', status: 'Active', mfaEnabled: true, lastLogin: 'Today, 08:42 AM' },
   { id: 'USR-102', name: 'Dr. R. Meenakshi', email: 'meenakshi.r@mednexus.in', role: 'Doctor', department: 'Cardiology', status: 'Active', mfaEnabled: true, lastLogin: 'Today, 09:05 AM' },

@@ -1,344 +1,356 @@
-import React from 'react';
-import './TrustedHealthcareCarousel.css';
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  motion,
+  useAnimationFrame,
+  useMotionValue,
+  useReducedMotion,
+} from 'framer-motion';
+import { EASE_OUT } from '../../utils/motion';
 
-/**
- * Clearly identified illustrative hospital network identities for demonstration.
- * Each emblem preserves its native brand palette and aspect ratio.
- */
-const HEALTHCARE_NETWORK = [
+const ROW_ONE_HOSPITALS = [
   {
-    id: 'kaveri-medicity',
-    name: 'Kaveri Medicity',
-    specialization: 'Tertiary Care & Multispeciality',
-    location: 'Bengaluru · Demo Network',
-    accentDot: '#B91C1C',
-    logo: (
-      <div className="inline-flex items-center gap-2.5">
-        <svg
-          viewBox="0 0 36 36"
-          className="w-8 h-8 shrink-0"
-          fill="none"
-          aria-hidden="true"
-        >
-          <rect width="36" height="36" rx="9" fill="#FEF2F2" />
-          <path
-            d="M18 6.5L27.5 10.6V17.4C27.5 23.2 23.4 28.1 18 29.5C12.6 28.1 8.5 23.2 8.5 17.4V10.6L18 6.5Z"
-            fill="#B91C1C"
-          />
-          <path
-            d="M18 12V23M12.5 17.5H23.5"
-            stroke="#FFFFFF"
-            strokeWidth="2.4"
-            strokeLinecap="round"
-          />
-        </svg>
-        <div className="leading-none text-left">
-          <span className="block text-[13.5px] font-bold tracking-[-0.02em] text-[#1E293B]">
-            KAVERI
-          </span>
-          <span className="block text-[9.5px] font-semibold tracking-[0.14em] text-[#B91C1C] mt-0.5">
-            MEDICITY
-          </span>
-        </div>
-      </div>
+    id: 'city-general',
+    name: 'City General Hospital',
+    location: 'Chennai',
+    category: 'Acute & Multispeciality',
+    note: 'Centralized OP intake, trauma coordination & wards',
+    mark: (
+      <svg viewBox="0 0 28 28" className="w-7 h-7 shrink-0" fill="none" aria-hidden="true">
+        <rect x="2" y="2" width="24" height="24" rx="6" stroke="#147F80" strokeWidth="1.6" />
+        <path d="M14 8V20M8 14H20" stroke="#147F80" strokeWidth="2" strokeLinecap="round" />
+      </svg>
     ),
   },
   {
-    id: 'narmada-heart',
-    name: 'Narmada Heart Institute',
-    specialization: 'Cardiology & Vascular Sciences',
-    location: 'Hyderabad · Demo Network',
-    accentDot: '#1D4ED8',
-    logo: (
-      <div className="inline-flex items-center gap-2.5">
-        <svg
-          viewBox="0 0 36 36"
-          className="w-8 h-8 shrink-0"
-          fill="none"
-          aria-hidden="true"
-        >
-          <rect width="36" height="36" rx="9" fill="#EFF6FF" />
-          <circle cx="18" cy="18" r="10.5" stroke="#1D4ED8" strokeWidth="2.2" />
-          <path
-            d="M9.5 18.5H13.5L15.8 13L19.4 23.5L22 16.5L23.8 18.5H26.5"
-            stroke="#E11D48"
-            strokeWidth="2.1"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
-        <div className="leading-none text-left">
-          <span className="block text-[13.5px] font-bold tracking-[-0.02em] text-[#1E3A8A]">
-            Narmada
-          </span>
-          <span className="block text-[9.5px] font-semibold tracking-[0.09em] text-[#E11D48] mt-0.5">
-            HEART INSTITUTE
-          </span>
-        </div>
-      </div>
+    id: 'green-valley',
+    name: 'Green Valley Medical Centre',
+    location: 'Coimbatore',
+    category: 'Family & Preventive Care',
+    note: 'Longitudinal patient files & follow-up scheduling',
+    mark: (
+      <svg viewBox="0 0 28 28" className="w-7 h-7 shrink-0" fill="none" aria-hidden="true">
+        <circle cx="14" cy="14" r="11" stroke="#16A37A" strokeWidth="1.6" />
+        <path d="M9.5 16.5C11.5 12 15.5 9.5 19.5 9.5C19.5 14 16.5 18 11.5 19" stroke="#16A37A" strokeWidth="1.8" strokeLinecap="round" />
+      </svg>
     ),
   },
   {
-    id: 'sahyadri-neuro',
-    name: 'Sahyadri Neurosciences',
-    specialization: 'Neurology & Spine Surgery',
-    location: 'Pune · Demo Network',
-    accentDot: '#4338CA',
-    logo: (
-      <div className="inline-flex items-center gap-2.5">
-        <svg
-          viewBox="0 0 36 36"
-          className="w-8 h-8 shrink-0"
-          fill="none"
-          aria-hidden="true"
-        >
-          <rect width="36" height="36" rx="9" fill="#EEF2FF" />
-          <path
-            d="M11 23C11 16.5 14 11 18 11C22 11 25 16.5 25 23"
-            stroke="#4338CA"
-            strokeWidth="2.2"
-            strokeLinecap="round"
-          />
-          <circle cx="18" cy="11" r="2.6" fill="#0D9488" />
-          <circle cx="11.5" cy="22.5" r="2.3" fill="#4338CA" />
-          <circle cx="24.5" cy="22.5" r="2.3" fill="#4338CA" />
-          <path d="M14 22.5H22" stroke="#0D9488" strokeWidth="1.9" strokeLinecap="round" />
-        </svg>
-        <div className="leading-none text-left">
-          <span className="block text-[13.5px] font-bold tracking-[-0.02em] text-[#312E81]">
-            Sahyadri
-          </span>
-          <span className="block text-[9.5px] font-semibold tracking-[0.08em] text-[#0D9488] mt-0.5">
-            NEUROSCIENCES
-          </span>
-        </div>
-      </div>
+    id: 'sunrise-multi',
+    name: 'Sunrise Multispeciality Hospital',
+    location: 'Madurai',
+    category: 'Tertiary Referral Care',
+    note: 'Coordinated lab, pharmacy & inpatient operations',
+    mark: (
+      <svg viewBox="0 0 28 28" className="w-7 h-7 shrink-0" fill="none" aria-hidden="true">
+        <path d="M6 18H22" stroke="#172B3A" strokeWidth="1.6" strokeLinecap="round" />
+        <path d="M9 18C9 14.7 11.2 12 14 12C16.8 12 19 14.7 19 18" stroke="#D97706" strokeWidth="1.8" strokeLinecap="round" />
+        <path d="M14 6.5V9M8 10L9.8 11.6M20 10L18.2 11.6" stroke="#D97706" strokeWidth="1.6" strokeLinecap="round" />
+      </svg>
     ),
   },
   {
-    id: 'vindhya-surgical',
-    name: 'Vindhya Surgical Centre',
-    specialization: 'Orthopaedics & Trauma Care',
-    location: 'Chennai · Demo Network',
-    accentDot: '#047857',
-    logo: (
-      <div className="inline-flex items-center gap-2.5">
-        <svg
-          viewBox="0 0 36 36"
-          className="w-8 h-8 shrink-0"
-          fill="none"
-          aria-hidden="true"
-        >
-          <rect width="36" height="36" rx="9" fill="#ECFDF5" />
-          <path
-            d="M10 12L18 25.5L26 12"
-            stroke="#047857"
-            strokeWidth="2.6"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-          <path
-            d="M14.5 11.5H21.5M18 8V15"
-            stroke="#D97706"
-            strokeWidth="2.1"
-            strokeLinecap="round"
-          />
-        </svg>
-        <div className="leading-none text-left">
-          <span className="block text-[13.5px] font-bold tracking-[-0.02em] text-[#064E3B]">
-            Vindhya
-          </span>
-          <span className="block text-[9.5px] font-semibold tracking-[0.11em] text-[#047857] mt-0.5">
-            SURGICAL
-          </span>
-        </div>
-      </div>
+    id: 'royal-health',
+    name: 'Royal Health Institute',
+    location: 'Bengaluru',
+    category: 'Cardiac & Surgical Sciences',
+    note: 'High-acuity ICU bed allocation & specialist rosters',
+    mark: (
+      <svg viewBox="0 0 28 28" className="w-7 h-7 shrink-0" fill="none" aria-hidden="true">
+        <path d="M14 4L22 7.8V14.2C22 19.1 18.6 23.1 14 24.3C9.4 23.1 6 19.1 6 14.2V7.8L14 4Z" stroke="#172B3A" strokeWidth="1.6" />
+        <circle cx="14" cy="14" r="3" stroke="#147F80" strokeWidth="1.8" />
+      </svg>
     ),
   },
   {
-    id: 'coromandel-diagnostics',
-    name: 'Coromandel Diagnostics',
-    specialization: 'Pathology & Molecular Imaging',
-    location: 'Madurai · Demo Network',
-    accentDot: '#0369A1',
-    logo: (
-      <div className="inline-flex items-center gap-2.5">
-        <svg
-          viewBox="0 0 36 36"
-          className="w-8 h-8 shrink-0"
-          fill="none"
-          aria-hidden="true"
-        >
-          <rect width="36" height="36" rx="9" fill="#F0F9FF" />
-          <polygon
-            points="18,7 27,12.2 27,23.8 18,29 9,23.8 9,12.2"
-            stroke="#0369A1"
-            strokeWidth="2"
-            fill="#FFFFFF"
-          />
-          <circle cx="18" cy="18" r="4.2" fill="#10B981" />
-        </svg>
-        <div className="leading-none text-left">
-          <span className="block text-[13px] font-bold tracking-[-0.02em] text-[#0C4A6E]">
-            Coromandel
-          </span>
-          <span className="block text-[9.5px] font-semibold tracking-[0.1em] text-[#059669] mt-0.5">
-            DIAGNOSTICS
-          </span>
-        </div>
-      </div>
-    ),
-  },
-  {
-    id: 'malabar-maternal',
-    name: 'Malabar Maternal & Child',
-    specialization: 'Paediatrics & Perinatal Care',
-    location: 'Kochi · Demo Network',
-    accentDot: '#BE185D',
-    logo: (
-      <div className="inline-flex items-center gap-2.5">
-        <svg
-          viewBox="0 0 36 36"
-          className="w-8 h-8 shrink-0"
-          fill="none"
-          aria-hidden="true"
-        >
-          <rect width="36" height="36" rx="9" fill="#FDF2F8" />
-          <path
-            d="M18 27C18 27 9.5 21.6 9.5 15.2C9.5 12.1 11.9 9.8 14.8 9.8C16.5 9.8 17.5 10.7 18 11.8C18.5 10.7 19.5 9.8 21.2 9.8C24.1 9.8 26.5 12.1 26.5 15.2C26.5 21.6 18 27 18 27Z"
-            fill="#BE185D"
-          />
-          <path
-            d="M18 14.5V20.5M15 17.5H21"
-            stroke="#FFFFFF"
-            strokeWidth="2"
-            strokeLinecap="round"
-          />
-        </svg>
-        <div className="leading-none text-left">
-          <span className="block text-[13.5px] font-bold tracking-[-0.02em] text-[#1E3A8A]">
-            Malabar
-          </span>
-          <span className="block text-[9.5px] font-semibold tracking-[0.09em] text-[#BE185D] mt-0.5">
-            MATERNAL CARE
-          </span>
-        </div>
-      </div>
-    ),
-  },
-  {
-    id: 'deccan-oncology',
-    name: 'Deccan Oncology Institute',
-    specialization: 'Radiation & Medical Oncology',
-    location: 'Coimbatore · Demo Network',
-    accentDot: '#7E22CE',
-    logo: (
-      <div className="inline-flex items-center gap-2.5">
-        <svg
-          viewBox="0 0 36 36"
-          className="w-8 h-8 shrink-0"
-          fill="none"
-          aria-hidden="true"
-        >
-          <rect width="36" height="36" rx="9" fill="#FAF5FF" />
-          <rect
-            x="9.5"
-            y="9.5"
-            width="17"
-            height="17"
-            rx="5"
-            stroke="#7E22CE"
-            strokeWidth="2.1"
-          />
-          <path
-            d="M13.5 18H22.5M18 13.5V22.5"
-            stroke="#147F80"
-            strokeWidth="2.3"
-            strokeLinecap="round"
-          />
-        </svg>
-        <div className="leading-none text-left">
-          <span className="block text-[13.5px] font-bold tracking-[-0.02em] text-[#3B0764]">
-            Deccan
-          </span>
-          <span className="block text-[9.5px] font-semibold tracking-[0.1em] text-[#147F80] mt-0.5">
-            ONCOLOGY
-          </span>
-        </div>
-      </div>
+    id: 'primecare',
+    name: 'PrimeCare Hospital',
+    location: 'Hyderabad',
+    category: 'Trauma & Critical Care',
+    note: 'Rapid front-desk triage & billing settlement',
+    mark: (
+      <svg viewBox="0 0 28 28" className="w-7 h-7 shrink-0" fill="none" aria-hidden="true">
+        <path d="M5 14.5H10L12.5 9L16 19.5L18.5 14.5H23" stroke="#2563EB" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
     ),
   },
 ];
 
-function HospitalBrandCard({ item, isClone = false }) {
+const ROW_TWO_HOSPITALS = [
+  {
+    id: 'lotus-medical',
+    name: 'Lotus Medical Centre',
+    location: 'Kochi',
+    category: 'Women & Child Healthcare',
+    note: 'Maternity wards, pediatrics & immunization tracking',
+    mark: (
+      <svg viewBox="0 0 28 28" className="w-7 h-7 shrink-0" fill="none" aria-hidden="true">
+        <path d="M14 7C16.5 10.5 16.5 15 14 19C11.5 15 11.5 10.5 14 7Z" stroke="#147F80" strokeWidth="1.6" />
+        <path d="M7.5 12.5C10.5 13.5 12.5 15.8 14 19C10 18.8 8 16.2 7.5 12.5Z" stroke="#172B3A" strokeWidth="1.5" />
+        <path d="M20.5 12.5C17.5 13.5 15.5 15.8 14 19C18 18.8 20 16.2 20.5 12.5Z" stroke="#172B3A" strokeWidth="1.5" />
+      </svg>
+    ),
+  },
+  {
+    id: 'harmony-healthcare',
+    name: 'Harmony Healthcare',
+    location: 'Pune',
+    category: 'Integrated Diagnostics',
+    note: 'Unified pathology requests & report turnaround',
+    mark: (
+      <svg viewBox="0 0 28 28" className="w-7 h-7 shrink-0" fill="none" aria-hidden="true">
+        <circle cx="11" cy="14" r="6" stroke="#0F766E" strokeWidth="1.6" />
+        <circle cx="17" cy="14" r="6" stroke="#172B3A" strokeWidth="1.6" />
+      </svg>
+    ),
+  },
+  {
+    id: 'metro-care',
+    name: 'Metro Care Hospital',
+    location: 'Chennai',
+    category: 'Outpatient & Day Surgery',
+    note: 'Synchronized multi-clinic consultation queues',
+    mark: (
+      <svg viewBox="0 0 28 28" className="w-7 h-7 shrink-0" fill="none" aria-hidden="true">
+        <rect x="4" y="8" width="20" height="12" rx="3" stroke="#172B3A" strokeWidth="1.6" />
+        <path d="M9 14H19M14 11V17" stroke="#147F80" strokeWidth="1.8" strokeLinecap="round" />
+      </svg>
+    ),
+  },
+  {
+    id: 'silverline',
+    name: 'Silverline Medical Centre',
+    location: 'Tiruchirappalli',
+    category: 'Orthopaedics & Neuro',
+    note: 'Rehabilitation continuity & inpatient summaries',
+    mark: (
+      <svg viewBox="0 0 28 28" className="w-7 h-7 shrink-0" fill="none" aria-hidden="true">
+        <path d="M7 9H21M7 14H21M7 19H15" stroke="#172B3A" strokeWidth="1.8" strokeLinecap="round" />
+        <circle cx="19.5" cy="19" r="2" fill="#147F80" />
+      </svg>
+    ),
+  },
+  {
+    id: 'unity-healthcare',
+    name: 'Unity Healthcare',
+    location: 'Bengaluru',
+    category: 'Community Care Network',
+    note: 'Role-scoped clinical coordination & pharmacy desk',
+    mark: (
+      <svg viewBox="0 0 28 28" className="w-7 h-7 shrink-0" fill="none" aria-hidden="true">
+        <path d="M8.5 8V15.5C8.5 18.5 10.9 21 14 21C17.1 21 19.5 18.5 19.5 15.5V8" stroke="#147F80" strokeWidth="1.8" strokeLinecap="round" />
+        <circle cx="14" cy="9.5" r="2" fill="#172B3A" />
+      </svg>
+    ),
+  },
+];
+
+function wrapOffset(val, width) {
+  if (width <= 0) return 0;
+  let next = val % width;
+  if (next > 0) next -= width;
+  if (next <= -width) next += width;
+  return next;
+}
+
+function HospitalIdentityItem({ item, isClone = false }) {
   return (
     <div
-      className={`trusted-network-card-wrap ${isClone ? 'trusted-network-clone' : ''}`}
       aria-hidden={isClone ? 'true' : undefined}
+      className="group inline-flex items-center gap-4 px-7 sm:px-10 py-3.5 shrink-0 border-r border-[#E5EDF1] select-none transition-opacity duration-200 hover:opacity-100 opacity-90"
     >
-      <article className="trusted-network-card">
-        <div>
-          {/* Clean Brand Logo Container (native brand colors & proportions preserved) */}
-          <div className="trusted-logo-stage">{item.logo}</div>
-
-          {/* Hospital Name & Specialization */}
-          <div className="mt-4 text-center px-1">
-            <h3 className="text-[13.5px] font-semibold tracking-[-0.015em] text-[#172B3A] leading-snug truncate">
-              {item.name}
-            </h3>
-            <p className="text-[11.5px] text-[#64748B] mt-1 leading-snug truncate">
-              {item.specialization}
-            </p>
-          </div>
+      <div className="transition-transform duration-200 group-hover:scale-105">
+        {item.mark}
+      </div>
+      <div className="leading-tight">
+        <div className="flex items-center gap-2.5">
+          <span className="text-[15.5px] sm:text-[16.5px] font-semibold tracking-[-0.02em] text-[#172B3A] whitespace-nowrap group-hover:text-[#147F80] transition-colors">
+            {item.name}
+          </span>
+          <span className="text-[11px] font-medium text-[#64748B] whitespace-nowrap">
+            {item.location}
+          </span>
         </div>
+        <p className="text-[11.5px] text-[#64748B] whitespace-nowrap mt-0.5">
+          <span className="font-medium text-[#475569]">{item.category}</span>
+          <span className="mx-1.5 text-[#CBD5E1]">&middot;</span>
+          <span>{item.note}</span>
+        </p>
+      </div>
+    </div>
+  );
+}
 
-        <div className="mt-4 pt-3 border-t border-[#F1F5F9] flex items-center justify-center gap-1.5 text-[10.5px] text-[#94A3B8]">
-          <span
-            className="w-1.5 h-1.5 rounded-full shrink-0"
-            style={{ backgroundColor: item.accentDot }}
-            aria-hidden="true"
-          />
-          <span className="truncate">{item.location}</span>
+function InfiniteHospitalRow({
+  items,
+  direction = 'left',
+  speedPxPerSec = 36,
+  ariaLabel,
+}) {
+  const shouldReduceMotion = useReducedMotion();
+  const x = useMotionValue(0);
+  const groupRef = useRef(null);
+  const [setWidth, setSetWidth] = useState(0);
+  const [isHovered, setIsHovered] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
+
+  useEffect(() => {
+    const measure = () => {
+      if (!groupRef.current) return;
+      const measuredWidth = groupRef.current.getBoundingClientRect().width;
+      if (measuredWidth > 0) {
+        setSetWidth(measuredWidth);
+        if (direction === 'right') {
+          const current = x.get();
+          if (current === 0 || current > 0 || current < -measuredWidth) {
+            x.set(-measuredWidth / 2);
+          }
+        } else {
+          x.set(wrapOffset(x.get(), measuredWidth));
+        }
+      }
+    };
+
+    measure();
+    let observer;
+    if (typeof ResizeObserver !== 'undefined' && groupRef.current) {
+      observer = new ResizeObserver(measure);
+      observer.observe(groupRef.current);
+    }
+    window.addEventListener('resize', measure);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('resize', measure);
+    };
+  }, [direction, x]);
+
+  useAnimationFrame((_, delta) => {
+    if (shouldReduceMotion || isHovered || isDragging || setWidth <= 0) return;
+
+    const safeDelta = Math.min(delta, 50);
+    const step = (speedPxPerSec * safeDelta) / 1000;
+    const raw = direction === 'left' ? x.get() - step : x.get() + step;
+    x.set(wrapOffset(raw, setWidth));
+  });
+
+  if (shouldReduceMotion) {
+    return (
+      <div
+        aria-label={ariaLabel}
+        className="w-full overflow-x-auto border-y border-[#E5EDF1]/75 bg-white/70"
+      >
+        <div className="flex items-center">
+          {items.map((item) => (
+            <HospitalIdentityItem key={item.id} item={item} />
+          ))}
         </div>
-      </article>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      aria-label={ariaLabel}
+      onMouseEnter={() => setIsHovered(true)}
+      onMouseLeave={() => {
+        setIsHovered(false);
+        setIsDragging(false);
+      }}
+      onFocus={() => setIsHovered(true)}
+      onBlur={() => setIsHovered(false)}
+      className="relative w-full overflow-hidden border-y border-[#E5EDF1]/75 bg-white/60 py-1.5 cursor-grab active:cursor-grabbing touch-pan-y"
+    >
+      {/* Subtle Horizontal Edge Fades */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-y-0 left-0 w-12 sm:w-24 bg-gradient-to-r from-white to-transparent z-10"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-y-0 right-0 w-12 sm:w-24 bg-gradient-to-l from-white to-transparent z-10"
+      />
+
+      <motion.div
+        style={{ x, willChange: 'transform' }}
+        onPanStart={() => setIsDragging(true)}
+        onPan={(_, info) => {
+          if (setWidth <= 0) return;
+          x.set(wrapOffset(x.get() + info.delta.x, setWidth));
+        }}
+        onPanEnd={() => setIsDragging(false)}
+        className="flex w-max items-center select-none"
+      >
+        <div ref={groupRef} className="flex shrink-0 items-center">
+          {items.map((item) => (
+            <HospitalIdentityItem key={`set1-${item.id}`} item={item} />
+          ))}
+        </div>
+        <div className="flex shrink-0 items-center" aria-hidden="true">
+          {items.map((item) => (
+            <HospitalIdentityItem key={`set2-${item.id}`} item={item} isClone />
+          ))}
+        </div>
+        <div className="flex shrink-0 items-center" aria-hidden="true">
+          {items.map((item) => (
+            <HospitalIdentityItem key={`set3-${item.id}`} item={item} isClone />
+          ))}
+        </div>
+      </motion.div>
     </div>
   );
 }
 
 export default function TrustedHealthcareCarousel() {
+  const shouldReduceMotion = useReducedMotion();
+
   return (
     <section
-      aria-label="Trusted Healthcare Network"
-      className="bg-white border-y border-[#E5EDF1] py-14 sm:py-20 lg:py-24"
+      aria-label="Healthcare Network Showcase"
+      className="bg-white border-b border-[#E5EDF1] py-16 sm:py-20 lg:py-24 overflow-hidden"
     >
-      {/* Centered Section Header */}
-      <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 text-center mb-10 sm:mb-12">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#147F80]">
-          TRUSTED HEALTHCARE NETWORK
-        </p>
-        <h2 className="text-2xl sm:text-[32px] lg:text-[36px] font-semibold tracking-[-0.03em] text-[#172B3A] mt-2.5 leading-[1.15]">
-          Healthcare Institutions. Connected by MedNexus.
-        </h2>
-        <p className="text-sm sm:text-[15.5px] text-[#64748B] mt-3 leading-relaxed max-w-xl mx-auto">
-          A unified digital experience for modern healthcare operations.
-        </p>
+      <div className="max-w-[1320px] mx-auto px-6 lg:px-10 mb-10 sm:mb-12">
+        <motion.div
+          initial={shouldReduceMotion ? false : { opacity: 0, y: 14 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.2 }}
+          transition={{ duration: 0.42, ease: EASE_OUT }}
+          className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-end"
+        >
+          <div className="lg:col-span-8">
+            <p className="text-[11px] font-semibold tracking-[0.18em] uppercase text-[#147F80] mb-3">
+              HEALTHCARE NETWORK
+            </p>
+            <h2 className="text-[30px] sm:text-[38px] lg:text-[42px] font-semibold tracking-[-0.03em] leading-[1.1] text-[#172B3A]">
+              Connected Healthcare. Stronger Together.
+            </h2>
+          </div>
+
+          <div className="lg:col-span-4 lg:text-right">
+            <p className="text-[14.5px] leading-[1.6] text-[#526577]">
+              Bringing healthcare institutions together through a unified hospital
+              management ecosystem.
+            </p>
+            <p className="text-[11.5px] font-medium text-[#64748B] mt-2">
+              Demonstration hospital network &middot; Hover to pause or drag
+            </p>
+          </div>
+        </motion.div>
       </div>
 
-      {/* Horizontal Hospital Brand Showcase (marquee on tablet/desktop, swipeable rail on mobile) */}
-      <div className="trusted-network-viewport">
-        <div className="trusted-network-track">
-          {HEALTHCARE_NETWORK.map((item) => (
-            <HospitalBrandCard key={`primary-${item.id}`} item={item} />
-          ))}
-          {HEALTHCARE_NETWORK.map((item) => (
-            <HospitalBrandCard key={`clone-${item.id}`} item={item} isClone />
-          ))}
-        </div>
+      {/* Dual Independent Counter-Scrolling Interactive Hospital Marquee Rows */}
+      <div className="space-y-3.5">
+        <InfiniteHospitalRow
+          items={ROW_ONE_HOSPITALS}
+          direction="left"
+          speedPxPerSec={34}
+          ariaLabel="Hospital network showcase row one scrolling continuously"
+        />
+        <InfiniteHospitalRow
+          items={ROW_TWO_HOSPITALS}
+          direction="right"
+          speedPxPerSec={30}
+          ariaLabel="Hospital network showcase row two scrolling continuously"
+        />
       </div>
-
-      <p className="mt-6 px-4 text-center text-[11px] text-[#94A3B8]">
-        Illustrative fictional hospital network identities for product demonstration · Not real commercial partnerships
-      </p>
     </section>
   );
 }

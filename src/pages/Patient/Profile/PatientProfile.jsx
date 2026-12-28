@@ -38,7 +38,6 @@ export function PatientProfile() {
     email: '',
     address: '',
     emergencyContact: '',
-    allergies: '',
   });
 
   const [saved, setSaved] = useState(false);
@@ -51,7 +50,6 @@ export function PatientProfile() {
       email: patient.email || '',
       address: patient.address || '',
       emergencyContact: patient.emergencyContact || '',
-      allergies: patient.allergies || '',
     });
   }, [patient]);
 
@@ -83,7 +81,7 @@ export function PatientProfile() {
   }
 
   return (
-    <PatientReveal className="space-y-6 max-w-6xl">
+    <PatientReveal className="space-y-6">
       <PageHeader
         title="My Profile & Digital Health Card"
         subtitle="Manage your personal contact information, blood group record, allergies, and emergency contacts."
@@ -147,7 +145,7 @@ export function PatientProfile() {
                   Allergy Alerts
                 </p>
                 <p className="font-medium text-white mt-1">
-                  {form.allergies || 'None recorded'}
+                  {patient.allergies || 'None recorded'}
                 </p>
               </div>
             </div>
@@ -233,15 +231,19 @@ export function PatientProfile() {
               />
             </div>
 
-            <div className="sm:col-span-2">
-              <label className={LABEL}>Known Allergies</label>
-              <input
-                type="text"
-                value={form.allergies}
-                onChange={(e) => updateField('allergies', e.target.value)}
-                placeholder="Enter known allergies or type None known"
-                className={INPUT}
-              />
+            <div className="sm:col-span-2 p-3.5 rounded-[10px] bg-[#FAFBFC] border border-[#E5EDF1] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+              <div>
+                <p className="font-semibold text-[#172B3A]">
+                  Protected Clinical Identity ({patient.id} · Blood Group {patient.bloodGroup || 'N/A'})
+                </p>
+                <p className="text-[#64748B] mt-0.5">
+                  Known Allergies: <strong className="text-[#172B3A]">{patient.allergies || 'None recorded'}</strong> — Verified clinical attributes can only be modified by an attending clinician.
+                </p>
+              </div>
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white border border-[#E5EDF1] text-[11px] font-medium text-[#147F80] shrink-0">
+                <ShieldCheck className="w-3.5 h-3.5" />
+                Clinician Managed
+              </span>
             </div>
           </div>
 
@@ -268,16 +270,30 @@ export function PatientProfile() {
 
 export function PatientSettings() {
   const { addToast } = useHospital();
+  const { currentUser, logout } = useUser();
 
   const [prefs, setPrefs] = useState({
     smsReminders: true,
     labReportAlerts: true,
     billingAlerts: true,
+    shareWithCareTeam: true,
   });
+
+  const [pwForm, setPwForm] = useState({ current: '', next: '' });
 
   const toggle = (key) => {
     setPrefs((prev) => ({ ...prev, [key]: !prev[key] }));
-    addToast('Personal notification preference updated.', 'success');
+    addToast('Personal privacy & notification preference updated.', 'success');
+  };
+
+  const handlePasswordUpdate = (e) => {
+    e.preventDefault();
+    if (!pwForm.current || pwForm.next.length < 6) {
+      addToast('Enter your current password and a new password (min 6 chars).', 'warning');
+      return;
+    }
+    setPwForm({ current: '', next: '' });
+    addToast('Demo session security notice acknowledged. Credentials unchanged in demo mode.', 'info');
   };
 
   const settingsList = [
@@ -299,15 +315,22 @@ export function PatientSettings() {
       description: 'Receive updates about invoices and payment records.',
       icon: CreditCard,
     },
+    {
+      key: 'shareWithCareTeam',
+      label: 'Care Team Clinical Visibility Consent',
+      description: 'Permit assigned MedNexus specialists to review uploaded vitals & reports.',
+      icon: ShieldCheck,
+    },
   ];
 
   return (
-    <PatientReveal className="space-y-6 max-w-3xl">
+    <PatientReveal className="space-y-6">
       <PageHeader
         title="Account Settings"
         subtitle="Manage your notification preferences and account privacy."
       />
 
+      <div className="max-w-4xl space-y-6">
       <div className={`${CARD} overflow-hidden`}>
         <div className="p-5 border-b border-[#F1F6F9]">
           <h2 className="text-sm font-semibold text-[#172B3A]">Notification Preferences</h2>
@@ -359,6 +382,49 @@ export function PatientSettings() {
         </div>
       </div>
 
+      <form onSubmit={handlePasswordUpdate} className={`${CARD} overflow-hidden`}>
+        <div className="p-5 border-b border-[#F1F6F9]">
+          <h2 className="text-sm font-semibold text-[#172B3A]">Account Security &amp; Session</h2>
+          <p className="text-xs text-[#64748B] mt-0.5">
+            Signed in as <span className="font-medium text-[#172B3A]">{currentUser?.email || 'patient@mednexus.in'}</span>
+          </p>
+        </div>
+        <div className="p-5 grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label className={LABEL}>Current Password</label>
+            <input
+              type="password"
+              value={pwForm.current}
+              onChange={(e) => setPwForm((p) => ({ ...p, current: e.target.value }))}
+              placeholder="Enter current password"
+              className={INPUT}
+            />
+          </div>
+          <div>
+            <label className={LABEL}>New Password</label>
+            <input
+              type="password"
+              value={pwForm.next}
+              onChange={(e) => setPwForm((p) => ({ ...p, next: e.target.value }))}
+              placeholder="Minimum 6 characters"
+              className={INPUT}
+            />
+          </div>
+        </div>
+        <div className="px-5 py-3.5 bg-[#FAFBFC] border-t border-[#F1F6F9] flex flex-wrap items-center justify-between gap-3">
+          <button
+            type="button"
+            onClick={logout}
+            className="text-xs font-semibold text-[#D95353] hover:underline"
+          >
+            End Active Session
+          </button>
+          <button type="submit" className={PRIMARY_BUTTON}>
+            Update Security Check
+          </button>
+        </div>
+      </form>
+
       <div className={`${CARD} p-5`}>
         <div className="flex items-start gap-3">
           <div className="w-9 h-9 rounded-xl bg-[#F0FDFA] border border-[#CCFBF1] flex items-center justify-center shrink-0">
@@ -373,6 +439,7 @@ export function PatientSettings() {
             </p>
           </div>
         </div>
+      </div>
       </div>
     </PatientReveal>
   );

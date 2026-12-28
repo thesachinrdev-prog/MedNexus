@@ -1,5 +1,7 @@
 import React, { useMemo, useState } from 'react';
-import { FlaskConical, Eye, Printer } from 'lucide-react';
+import jsPDF from 'jspdf';
+import autoTable from 'jspdf-autotable';
+import { FlaskConical, Eye, Printer, Download } from 'lucide-react';
 import { useHospital } from '../../../context/HospitalContext';
 import { useUser } from '../../../context/UserContext';
 import PageHeader from '../../../components/common/PageHeader';
@@ -19,11 +21,43 @@ import {
 
 export default function PatientLabReports() {
   const { activePatientId } = useUser();
-  const { labRequests, getDoctorById } = useHospital();
+  const { settings, patients, labRequests, getDoctorById } = useHospital();
 
   const [selected, setSelected] = useState(null);
   const [statusFilter, setStatusFilter] = useState('All');
   const [search, setSearch] = useState('');
+
+  const patient = patients.find((p) => p.id === activePatientId);
+
+  const downloadLabPdf = (lab) => {
+    const doc = new jsPDF();
+    const orderingDoc = getDoctorById(lab.doctorId)?.name || 'Attending Doctor';
+    doc.setFontSize(16);
+    doc.setTextColor(23, 43, 58);
+    doc.text(settings?.hospitalName || 'MedNexus Medical Centre', 14, 20);
+    doc.setFontSize(10.5);
+    doc.setTextColor(20, 127, 128);
+    doc.text(`Diagnostic Laboratory Report · ${lab.id}`, 14, 28);
+    doc.setFontSize(9.5);
+    doc.setTextColor(100, 116, 139);
+    doc.text(`Patient: ${patient?.fullName || activePatientId} (${activePatientId})`, 14, 35);
+    doc.text(`Test: ${lab.testName}  |  Requested: ${formatDate(lab.requestDate)}  |  Doctor: ${orderingDoc}`, 14, 41);
+
+    autoTable(doc, {
+      startY: 48,
+      head: [['Parameter', 'Measured Value', 'Unit', 'Reference Range']],
+      body: (lab.results || []).map((r) => [
+        r.parameter,
+        String(r.value),
+        r.unit || '—',
+        r.referenceRange || '—',
+      ]),
+      styles: { fontSize: 9 },
+      headStyles: { fillColor: [20, 127, 128] },
+    });
+
+    doc.save(`MedNexus_Lab_Report_${lab.id}.pdf`);
+  };
 
   const myLabs = useMemo(
     () =>
@@ -160,14 +194,26 @@ export default function PatientLabReports() {
         subtitle={selected?.id || ''}
         size="md"
         footer={
-          <button
-            type="button"
-            onClick={() => window.print()}
-            className={PRIMARY_BUTTON}
-          >
-            <Printer className="w-3.5 h-3.5" />
-            Print Report
-          </button>
+          selected && (
+            <>
+              <button
+                type="button"
+                onClick={() => downloadLabPdf(selected)}
+                className={PRIMARY_BUTTON}
+              >
+                <Download className="w-3.5 h-3.5" />
+                Download PDF
+              </button>
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className={SECONDARY_BUTTON}
+              >
+                <Printer className="w-3.5 h-3.5" />
+                Print Report
+              </button>
+            </>
+          )
         }
       >
         {selected && (

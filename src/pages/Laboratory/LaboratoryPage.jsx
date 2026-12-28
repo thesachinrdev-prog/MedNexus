@@ -1,697 +1,807 @@
-import React, { useState, useMemo, useEffect } from 'react';
-import { useForm, useFieldArray } from 'react-hook-form';
+import React, { useMemo, useState } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import dayjs from 'dayjs';
+import { useForm } from 'react-hook-form';
 import {
-  FlaskConical,
-  Plus,
-  Search,
-  Eye,
-  FileSpreadsheet,
-  Printer,
-  Trash2,
+  BookOpen,
   CheckCircle2,
-  Clock,
+  ClipboardCheck,
+  Cpu,
+  Download,
+  LayoutDashboard,
+  ListChecks,
+  Printer,
   TestTube2,
-  ReceiptIndianRupee,
 } from 'lucide-react';
 import { useHospital } from '../../context/HospitalContext';
-import PageHeader from '../../components/common/PageHeader';
-import DataTable from '../../components/tables/DataTable';
-import Badge from '../../components/common/Badge';
-import Modal from '../../components/common/Modal';
-import ConfirmDialog from '../../components/common/ConfirmDialog';
+import { AdminPage } from '../../modules/admin/components/AdminUI';
 import Button from '../../components/common/Button';
+import ConfirmDialog from '../../components/common/ConfirmDialog';
+import Modal from '../../components/common/Modal';
 import { formatDate } from '../../utils/formatters';
-import { MetricFilterRibbon } from '../../modules/admin/components/AdminUI';
+import {
+  LAB_TEST_CATALOG,
+  computeLabMetrics,
+  hydrateLabRecord,
+} from '../../modules/services/laboratory/labCatalog';
+import LaboratoryHeader from '../../modules/services/laboratory/LaboratoryHeader';
+import LaboratoryNavigation from '../../modules/services/laboratory/LaboratoryNavigation';
+import LabOverviewTab from '../../modules/services/laboratory/LabOverviewTab';
+import DiagnosticRequestTable from '../../modules/services/laboratory/DiagnosticRequestTable';
+import SampleCollectionWorkspace from '../../modules/services/laboratory/SampleCollectionWorkspace';
+import TestProcessingTable from '../../modules/services/laboratory/TestProcessingTable';
+import ResultsVerificationTable from '../../modules/services/laboratory/ResultsVerificationTable';
+import TestDirectoryTable from '../../modules/services/laboratory/TestDirectoryTable';
+import DiagnosticDetailsDrawer from '../../modules/services/laboratory/DiagnosticDetailsDrawer';
+import ResultEntryModal from '../../modules/services/laboratory/ResultEntryModal';
+import { downloadLabReportPDF } from '../../modules/services/laboratory/labPdf';
 
-const SAMPLE_TESTS = [
-  'Complete Blood Count',
-  'Blood Glucose',
-  'Lipid Profile',
-  'Thyroid Profile',
-  'Liver Function Test',
-  'Kidney Function Test',
-  'Urine Analysis',
+const ANALYZER_DOCTORS_SIGNOFF = [
+  'Dr. S. Subramanian (MD Pathology)',
+  'Dr. K. Anitha (Clinical Biochemistry)',
+  'Dr. R. Karthikeyan (Hematopathology)',
 ];
 
-const DEFAULT_TEMPLATES = {
-  'Complete Blood Count': [
-    { parameter: 'Hemoglobin', value: '13.8', unit: 'g/dL', referenceRange: '12.0 – 16.0' },
-    { parameter: 'Total WBC Count', value: '7,600', unit: '/µL', referenceRange: '4,000 – 11,000' },
-    { parameter: 'Platelet Count', value: '2.40', unit: 'Lakh/µL', referenceRange: '1.50 – 4.50' },
-  ],
-  'Blood Glucose': [
-    { parameter: 'Fasting Blood Glucose', value: '96', unit: 'mg/dL', referenceRange: '70 – 100' },
-    { parameter: 'HbA1c', value: '5.6', unit: '%', referenceRange: '< 5.7' },
-  ],
-  'Lipid Profile': [
-    { parameter: 'Total Cholesterol', value: '188', unit: 'mg/dL', referenceRange: '< 200' },
-    { parameter: 'LDL Cholesterol', value: '98', unit: 'mg/dL', referenceRange: '< 100' },
-    { parameter: 'HDL Cholesterol', value: '48', unit: 'mg/dL', referenceRange: '> 40' },
-    { parameter: 'Triglycerides', value: '132', unit: 'mg/dL', referenceRange: '< 150' },
-  ],
-  'Thyroid Profile': [
-    { parameter: 'TSH', value: '2.20', unit: 'mIU/L', referenceRange: '0.40 – 4.20' },
-    { parameter: 'Free T4', value: '1.22', unit: 'ng/dL', referenceRange: '0.80 – 1.80' },
-  ],
-  'Liver Function Test': [
-    { parameter: 'Total Bilirubin', value: '0.7', unit: 'mg/dL', referenceRange: '0.2 – 1.2' },
-    { parameter: 'SGOT (AST)', value: '24', unit: 'U/L', referenceRange: '10 – 40' },
-    { parameter: 'SGPT (ALT)', value: '28', unit: 'U/L', referenceRange: '10 – 45' },
-  ],
-  'Kidney Function Test': [
-    { parameter: 'Serum Creatinine', value: '0.92', unit: 'mg/dL', referenceRange: '0.70 – 1.30' },
-    { parameter: 'Blood Urea Nitrogen', value: '13', unit: 'mg/dL', referenceRange: '7 – 20' },
-  ],
-  'Urine Analysis': [
-    { parameter: 'pH', value: '6.2', unit: '—', referenceRange: '4.5 – 8.0' },
-    { parameter: 'Specific Gravity', value: '1.015', unit: '—', referenceRange: '1.005 – 1.030' },
-    { parameter: 'Protein / Glucose', value: 'Nil', unit: '—', referenceRange: 'Nil' },
-  ],
-};
+const PHLEBOTOMY_STAFF = [
+  'Phlebotomy Desk A · Anitha S',
+  'Phlebotomy Desk B · Karthik R',
+  'ICU Bedside Draw · Sr. Divya',
+  'Ward Collection Team · S. Vigneshwaran',
+];
 
+/**
+ * Editorial Laboratory Management Workspace (Services Module · /admin/laboratory).
+ * Unifies diagnostic overview, work queue, phlebotomy collection, analyzer QC processing,
+ * pathologist sign-off/retesting, and the NABL test directory under consistent single-source metrics.
+ */
 export default function LaboratoryPage() {
+  const shouldReduceMotion = useReducedMotion();
   const {
-    labRequests,
-    patients,
-    doctors,
-    settings,
-    getPatientById,
-    getDoctorById,
+    labRequests = [],
+    patients = [],
+    doctors = [],
+    activities = [],
+    settings = {},
     createLabRequest,
     updateLabRequest,
     billLabRequest,
     deleteLabRequest,
   } = useHospital();
 
-  const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState('All');
-  const [testFilter, setTestFilter] = useState('All');
+  const [activeTab, setActiveTab] = useState('overview');
+  const [reqModalOpen, setReqModalOpen] = useState(false);
 
-  const [createOpen, setCreateOpen] = useState(false);
-  const [resultTarget, setResultTarget] = useState(null);
-  const [viewReport, setViewReport] = useState(null);
+  // Slide-over Request Inspection Drawer
+  const [detailDrawerLabId, setDetailDrawerLabId] = useState(null);
+
+  // Specimen Collection Confirmation Modal
+  const [collectModalLab, setCollectModalLab] = useState(null);
+  const [collectStaff, setCollectStaff] = useState(PHLEBOTOMY_STAFF[0]);
+  const [collectTime, setCollectTime] = useState('');
+  const [autoSendToRun, setAutoSendToRun] = useState(false);
+
+  // Modular Result Entry / Verification Modal
+  const [resultModalLab, setResultModalLab] = useState(null);
+
+  // Formal Report Preview Modal & Delete Confirm
+  const [reportModalLab, setReportModalLab] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
 
-  const summary = useMemo(() => {
-    const total = labRequests.length;
-    const completed = labRequests.filter((r) => r.testStatus === 'Completed').length;
-    const processing = labRequests.filter(
-      (r) => r.testStatus === 'Processing' || r.testStatus === 'Sample Collected'
-    ).length;
-    const requested = labRequests.filter((r) => r.testStatus === 'Requested').length;
-    return { total, completed, processing, requested };
-  }, [labRequests]);
+  const hydratedLabs = useMemo(
+    () =>
+      labRequests
+        .map((r) => hydrateLabRecord(r, { patients, doctors }))
+        .sort((a, b) => String(b.requestDate).localeCompare(String(a.requestDate))),
+    [labRequests, patients, doctors]
+  );
 
-  const filteredLabs = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return labRequests.filter((r) => {
-      const pat = getPatientById(r.patientId);
-      const doc = getDoctorById(r.doctorId);
-      const matchesSearch =
-        !q ||
-        r.id.toLowerCase().includes(q) ||
-        r.testName.toLowerCase().includes(q) ||
-        (pat?.fullName || '').toLowerCase().includes(q) ||
-        (doc?.name || '').toLowerCase().includes(q);
-      const matchesStatus = statusFilter === 'All' || r.testStatus === statusFilter;
-      const matchesTest = testFilter === 'All' || r.testName === testFilter;
-      return matchesSearch && matchesStatus && matchesTest;
-    });
-  }, [labRequests, search, statusFilter, testFilter, getPatientById, getDoctorById]);
+  const metrics = useMemo(() => computeLabMetrics(hydratedLabs), [hydratedLabs]);
 
-  // Create Request Form
-  const createForm = useForm({
+  const detailDrawerLab = useMemo(
+    () => hydratedLabs.find((l) => l.id === detailDrawerLabId) || null,
+    [hydratedLabs, detailDrawerLabId]
+  );
+
+  const tabs = useMemo(
+    () => [
+      { id: 'overview', label: 'Overview', icon: LayoutDashboard },
+      { id: 'queue', label: 'Work Queue', icon: ListChecks, count: metrics.total },
+      {
+        id: 'collection',
+        label: 'Sample Collection',
+        icon: TestTube2,
+        count: metrics.pendingCollection,
+      },
+      { id: 'processing', label: 'Test Processing', icon: Cpu, count: metrics.processing },
+      {
+        id: 'results',
+        label: 'Results & Verification',
+        icon: ClipboardCheck,
+        count: metrics.awaitingSignOff,
+      },
+      { id: 'directory', label: 'Test Directory', icon: BookOpen, count: LAB_TEST_CATALOG.length },
+    ],
+    [metrics]
+  );
+
+  // New Diagnostic Requisition Form
+  const { register, handleSubmit, reset, setValue, watch } = useForm({
     defaultValues: {
+      patientId: '',
+      doctorId: '',
+      testName: LAB_TEST_CATALOG[0]?.name || 'Complete Blood Count',
+      priority: 'Routine',
+    },
+  });
+
+  const selectedTestName = watch('testName');
+  const selectedCatalogMeta = useMemo(
+    () => LAB_TEST_CATALOG.find((c) => c.name === selectedTestName) || LAB_TEST_CATALOG[0],
+    [selectedTestName]
+  );
+
+  const openOrderModal = (presetTest = null) => {
+    reset({
       patientId: patients[0]?.id || '',
       doctorId: doctors[0]?.id || '',
-      testName: SAMPLE_TESTS[0],
-      requestDate: dayjs().format('YYYY-MM-DD'),
-    },
-  });
-
-  // Enter Results Form
-  const resultForm = useForm({
-    defaultValues: {
-      resultStatus: 'Normal',
-      remarks: '',
-      results: [],
-    },
-  });
-
-  const { fields, append, remove } = useFieldArray({
-    control: resultForm.control,
-    name: 'results',
-  });
-
-  useEffect(() => {
-    if (resultTarget) {
-      const template =
-        resultTarget.results && resultTarget.results.length > 0
-          ? resultTarget.results
-          : DEFAULT_TEMPLATES[resultTarget.testName] || [
-              { parameter: 'Primary Marker', value: '', unit: 'mg/dL', referenceRange: 'Normal' },
-            ];
-      resultForm.reset({
-        resultStatus: resultTarget.resultStatus === 'Pending' ? 'Normal' : resultTarget.resultStatus,
-        remarks: resultTarget.remarks || '',
-        results: template,
-      });
-    }
-  }, [resultTarget, resultForm]);
-
-  const handleCreate = (values) => {
-    createLabRequest(values);
-    setCreateOpen(false);
+      testName: presetTest?.name || LAB_TEST_CATALOG[0]?.name || 'Complete Blood Count',
+      priority: presetTest?.availability?.includes('STAT') ? 'Urgent' : 'Routine',
+    });
+    setReqModalOpen(true);
   };
 
-  const handleSaveResults = (values) => {
-    if (!resultTarget) return;
-    updateLabRequest(resultTarget.id, {
+  const onCreateRequisition = (data) => {
+    const meta = LAB_TEST_CATALOG.find((c) => c.name === data.testName) || LAB_TEST_CATALOG[0];
+    createLabRequest({
+      patientId: data.patientId,
+      doctorId: data.doctorId,
+      testName: meta.name,
+      testCode: meta.code,
+      category: meta.category,
+      department: meta.department,
+      sampleType: meta.specimen,
+      priority: data.priority || 'Routine',
+      requestDate: dayjs().format('YYYY-MM-DD'),
+      sampleStatus: 'Pending',
+      testStatus: 'Requested',
+      verificationStatus: 'Pending',
+      qcStatus: 'Pending QC',
+      processingStage: 'Specimen Logged',
+    });
+    setReqModalOpen(false);
+    setActiveTab('queue');
+  };
+
+  const openCollectionConfirm = (lab) => {
+    setCollectModalLab(lab);
+    setCollectStaff(lab.collectionStaff || PHLEBOTOMY_STAFF[0]);
+    setCollectTime(dayjs().format('YYYY-MM-DD HH:mm'));
+    setAutoSendToRun(false);
+  };
+
+  const handleConfirmCollection = (e) => {
+    e.preventDefault();
+    if (!collectModalLab) return;
+    updateLabRequest(collectModalLab.id, {
+      sampleStatus: 'Collected',
+      collectionStaff: collectStaff,
+      collectionTime: collectTime || dayjs().format('YYYY-MM-DD HH:mm'),
+      recollectionNote: '',
+      testStatus: autoSendToRun ? 'Processing' : 'Sample Collected',
+      processingStage: autoSendToRun ? 'Analyzer Run' : 'Pre-Analytical QC',
+      qcStatus: autoSendToRun ? 'QC Passed' : 'Pending QC',
+      analyzerStatus: autoSendToRun ? 'Running' : 'Queued',
+      ...(autoSendToRun ? { processingStartedAt: dayjs().format('YYYY-MM-DD HH:mm') } : {}),
+    });
+    setCollectModalLab(null);
+  };
+
+  const handleSaveResults = ({
+    mode = 'verified',
+    resultRows = [],
+    resultStatus = 'Normal',
+    remarks = '',
+    assignedTechnician,
+    verifiedBy,
+  }) => {
+    if (!resultModalLab) return;
+    const isVerify = mode === 'verified';
+
+    updateLabRequest(resultModalLab.id, {
+      sampleStatus: 'Collected',
+      testStatus: isVerify ? 'Completed' : 'Processing',
+      verificationStatus: isVerify ? 'Verified' : 'Awaiting Verification',
+      processingStage: 'Pathologist Sign-Off',
+      analyzerStatus: 'Completed',
+      qcStatus: 'QC Passed',
+      resultStatus,
+      results: resultRows,
+      remarks,
+      assignedTechnician,
+      retestReason: '',
+      verifiedBy: isVerify ? verifiedBy : '',
+      verifiedAt: isVerify ? dayjs().format('YYYY-MM-DD HH:mm') : '',
+    });
+    setResultModalLab(null);
+  };
+
+  const handleQuickVerify = (lab) => {
+    updateLabRequest(lab.id, {
       sampleStatus: 'Collected',
       testStatus: 'Completed',
-      resultStatus: values.resultStatus,
-      results: values.results,
-      remarks: values.remarks,
+      verificationStatus: 'Verified',
+      processingStage: 'Pathologist Sign-Off',
+      analyzerStatus: 'Completed',
+      qcStatus: 'QC Passed',
+      retestReason: '',
+      verifiedBy: ANALYZER_DOCTORS_SIGNOFF[0],
+      verifiedAt: dayjs().format('YYYY-MM-DD HH:mm'),
     });
-    setResultTarget(null);
   };
 
-  const columns = [
-    {
-      key: 'id',
-      label: 'Test ID',
-      sortable: true,
-      render: (r) => (
-        <span className="font-mono text-xs font-semibold bg-slate-100 px-2 py-0.5 rounded">{r.id}</span>
-      ),
-    },
-    {
-      key: 'patientId',
-      label: 'Patient',
-      sortable: true,
-      sortValue: (r) => getPatientById(r.patientId)?.fullName || r.patientId,
-      render: (r) => (
-        <div>
-          <p className="text-xs font-semibold text-ink-primary">
-            {getPatientById(r.patientId)?.fullName || r.patientId}
-          </p>
-          <p className="text-[11px] text-slate-500">{r.patientId}</p>
-        </div>
-      ),
-    },
-    {
-      key: 'testName',
-      label: 'Test Name',
-      sortable: true,
-      render: (r) => <span className="text-xs font-semibold text-ink-primary">{r.testName}</span>,
-    },
-    {
-      key: 'doctorId',
-      label: 'Ordering Doctor',
-      render: (r) => <span className="text-xs text-slate-700">{getDoctorById(r.doctorId)?.name}</span>,
-    },
-    {
-      key: 'requestDate',
-      label: 'Requested',
-      sortable: true,
-      render: (r) => <span className="text-xs text-slate-600">{formatDate(r.requestDate)}</span>,
-    },
-    {
-      key: 'sampleStatus',
-      label: 'Sample',
-      render: (r) => (
-        <select
-          value={r.sampleStatus}
-          onChange={(e) => {
-            const sampleStatus = e.target.value;
-            const nextTestStatus =
-              sampleStatus === 'Collected' && r.testStatus === 'Requested'
-                ? 'Sample Collected'
-                : r.testStatus;
-            updateLabRequest(r.id, { sampleStatus, testStatus: nextTestStatus });
-          }}
-          className="px-2 py-1 text-xs border border-slate-200 rounded-md bg-white"
-        >
-          <option value="Pending">Pending</option>
-          <option value="Collected">Collected</option>
-          <option value="Rejected">Rejected</option>
-        </select>
-      ),
-    },
-    {
-      key: 'testStatus',
-      label: 'Test Status',
-      render: (r) => (
-        <select
-          value={r.testStatus}
-          onChange={(e) => updateLabRequest(r.id, { testStatus: e.target.value })}
-          className="px-2 py-1 text-xs border border-slate-200 rounded-md bg-white"
-        >
-          <option value="Requested">Requested</option>
-          <option value="Sample Collected">Sample Collected</option>
-          <option value="Processing">Processing</option>
-          <option value="Completed">Completed</option>
-        </select>
-      ),
-    },
-    {
-      key: 'resultStatus',
-      label: 'Result',
-      sortable: true,
-      render: (r) => <Badge status={r.resultStatus} />,
-    },
-    {
-      key: 'actions',
-      label: 'Actions',
-      align: 'right',
-      render: (r) => (
-        <div className="flex items-center justify-end gap-1">
-          <button
-            type="button"
-            onClick={() => setResultTarget(r)}
-            className="p-1.5 rounded-lg text-slate-500 hover:text-[#147F80] hover:bg-[#F0FDFA]"
-            title="Enter / Edit Sample Results"
-          >
-            <FileSpreadsheet className="w-4 h-4" />
-          </button>
-          {!r.billedInvoiceId && (
-            <button
-              type="button"
-              onClick={() => billLabRequest(r.id, 650)}
-              className="p-1.5 rounded-lg text-slate-500 hover:text-[#16A37A] hover:bg-[#ECFDF5]"
-              title="Generate Lab Invoice"
-            >
-              <ReceiptIndianRupee className="w-4 h-4" />
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={() => setViewReport(r)}
-            className="p-1.5 rounded-lg text-slate-500 hover:text-teal-700 hover:bg-teal-50"
-            title="View & Print Report"
-          >
-            <Eye className="w-4 h-4" />
-          </button>
-          <button
-            type="button"
-            onClick={() => setDeleteTarget(r)}
-            className="p-1.5 rounded-lg text-slate-500 hover:text-red-600 hover:bg-red-50"
-            title="Delete Request"
-          >
-            <Trash2 className="w-4 h-4" />
-          </button>
-        </div>
-      ),
-    },
-  ];
+  const handleRejectRetest = (lab, mode, reason) => {
+    if (mode === 'specimen') {
+      updateLabRequest(lab.id, {
+        sampleStatus: 'Recollection Required',
+        testStatus: 'Requested',
+        verificationStatus: 'Pending',
+        qcStatus: 'Repeat QC',
+        processingStage: 'Specimen Logged',
+        analyzerStatus: 'Queued',
+        recollectionNote: reason || 'Specimen rejected by pathology verification review',
+        retestReason: reason || 'Specimen redraw requested during verification',
+        verifiedBy: '',
+        verifiedAt: '',
+      });
+    } else {
+      updateLabRequest(lab.id, {
+        sampleStatus: 'Collected',
+        testStatus: 'Processing',
+        verificationStatus: 'Pending',
+        qcStatus: 'Repeat QC',
+        processingStage: 'Analyzer Run',
+        analyzerStatus: 'Running',
+        retestReason: reason || 'Repeat analyzer run requested by pathologist',
+        verifiedBy: '',
+        verifiedAt: '',
+      });
+    }
+  };
+
+  const handlePrintReport = (lab) => {
+    setReportModalLab(lab);
+    setTimeout(() => {
+      window.print();
+    }, 180);
+  };
 
   return (
-    <div className="space-y-5">
-      <div className="no-print space-y-5">
-        <PageHeader
-          title="Laboratory Management"
-          subtitle="Track diagnostic test orders, specimen collection, sample test results, and printable reports."
-          actions={
-            <Button size="sm" icon={Plus} onClick={() => setCreateOpen(true)}>
-              Create Test Request
-            </Button>
-          }
-        />
-
-        {/* Interactive Specimen Workflow Ribbon */}
-        <MetricFilterRibbon
-          activeId={statusFilter}
-          onSelect={(val) => setStatusFilter(val)}
-          items={[
-            { id: 'All', label: 'All Lab Orders', value: summary.total, meta: 'diagnostic queue' },
-            { id: 'Requested', label: 'Phlebotomy Due', value: summary.requested, meta: 'sample pending', tone: 'warning' },
-            { id: 'Processing', label: 'In Analyzers', value: summary.processing, meta: 'processing' },
-            { id: 'Completed', label: 'Verified Reports', value: summary.completed, meta: 'ready for review', tone: 'success' },
-          ]}
-        />
-
-        {/* Filters */}
-        <div className="bg-white rounded-xl border border-[#E5EDF1] p-4 shadow-card flex flex-col lg:flex-row lg:items-center gap-3">
-          <div className="relative flex-1">
-            <Search className="w-4 h-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search by test ID, patient name, doctor, or test..."
-              className="w-full pl-9 pr-3 py-2 text-sm border border-[#E5EDF1] rounded-lg bg-[#F8FAFC] focus:bg-white focus:outline-none focus:border-[#147F80] transition-colors"
-            />
-          </div>
-          <div className="flex flex-wrap items-center gap-2.5">
-            <select
-              value={testFilter}
-              onChange={(e) => setTestFilter(e.target.value)}
-              className="px-3 py-2 text-xs font-medium border border-slate-200 rounded-lg bg-white"
-            >
-              <option value="All">All Test Panels</option>
-              {SAMPLE_TESTS.map((t) => (
-                <option key={t} value={t}>
-                  {t}
-                </option>
-              ))}
-            </select>
-
-            <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="px-3 py-2 text-xs font-medium border border-slate-200 rounded-lg bg-white"
-            >
-              <option value="All">All Test Statuses</option>
-              <option value="Requested">Requested</option>
-              <option value="Sample Collected">Sample Collected</option>
-              <option value="Processing">Processing</option>
-              <option value="Completed">Completed</option>
-            </select>
-          </div>
-        </div>
-
-        <DataTable columns={columns} data={filteredLabs} pageSize={8} />
-      </div>
-
-      {/* Create Test Request Modal */}
-      <Modal
-        isOpen={createOpen}
-        onClose={() => setCreateOpen(false)}
-        title="Create Laboratory Test Request"
-        size="md"
-        footer={
-          <>
-            <button
-              type="button"
-              onClick={() => setCreateOpen(false)}
-              className="px-4 py-2 text-xs font-medium border border-slate-200 rounded-lg"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              form="lab-create-form"
-              className="px-4 py-2 text-xs font-semibold text-white bg-teal-600 hover:bg-teal-700 rounded-lg"
-            >
-              Submit Lab Order
-            </button>
-          </>
-        }
-      >
-        <form id="lab-create-form" onSubmit={createForm.handleSubmit(handleCreate)} className="space-y-4">
-          <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">Patient *</label>
-            <select
-              {...createForm.register('patientId', { required: true })}
-              className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white"
-            >
-              {patients.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.fullName} ({p.id})
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">Test Panel *</label>
-            <select
-              {...createForm.register('testName', { required: true })}
-              className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white"
-            >
-              {SAMPLE_TESTS.map((t) => (
-                <option key={t} value={t}>
-                  {t}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">Ordering Doctor *</label>
-            <select
-              {...createForm.register('doctorId', { required: true })}
-              className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white"
-            >
-              {doctors.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.name} ({d.department})
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">Request Date</label>
-            <input
-              type="date"
-              {...createForm.register('requestDate')}
-              className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg"
-            />
-          </div>
-        </form>
-      </Modal>
-
-      {/* Enter Sample Test Results Modal */}
-      <Modal
-        isOpen={Boolean(resultTarget)}
-        onClose={() => setResultTarget(null)}
-        title={`Enter Sample Test Results · ${resultTarget?.id || ''}`}
-        subtitle={`${resultTarget?.testName || ''} — Clearly marked fictional demo data`}
-        size="lg"
-        footer={
-          <>
-            <button
-              type="button"
-              onClick={() => setResultTarget(null)}
-              className="px-4 py-2 text-xs font-medium border border-slate-200 rounded-lg"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              form="lab-result-form"
-              className="px-4 py-2 text-xs font-semibold text-white bg-teal-600 hover:bg-teal-700 rounded-lg"
-            >
-              Save & Publish Report
-            </button>
-          </>
-        }
-      >
-        <form id="lab-result-form" onSubmit={resultForm.handleSubmit(handleSaveResults)} className="space-y-4">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-ink-primary">Test Parameters</span>
-            <button
-              type="button"
-              onClick={() => append({ parameter: '', value: '', unit: '', referenceRange: '' })}
-              className="text-xs font-semibold text-teal-700 hover:underline"
-            >
-              + Add Parameter
-            </button>
-          </div>
-
-          <div className="space-y-2.5">
-            {fields.map((field, idx) => (
-              <div key={field.id} className="grid grid-cols-12 gap-2 items-center">
-                <input
-                  placeholder="Parameter"
-                  {...resultForm.register(`results.${idx}.parameter`, { required: true })}
-                  className="col-span-4 px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg"
-                />
-                <input
-                  placeholder="Observed Value"
-                  {...resultForm.register(`results.${idx}.value`, { required: true })}
-                  className="col-span-3 px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg"
-                />
-                <input
-                  placeholder="Unit"
-                  {...resultForm.register(`results.${idx}.unit`)}
-                  className="col-span-2 px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg"
-                />
-                <input
-                  placeholder="Ref Range"
-                  {...resultForm.register(`results.${idx}.referenceRange`)}
-                  className="col-span-2 px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg"
-                />
-                <button
-                  type="button"
-                  onClick={() => remove(idx)}
-                  className="col-span-1 text-slate-400 hover:text-red-600 flex justify-center"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            ))}
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+    <AdminPage>
+      {/* Print-Only Formal NABL Diagnostic Report */}
+      {reportModalLab && (
+        <div className="print-only hidden print:block p-8 font-sans text-[#172B3A]">
+          <div className="flex justify-between items-start border-b-2 border-[#147F80] pb-4 mb-5">
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">Result Interpretation</label>
-              <select
-                {...resultForm.register('resultStatus')}
-                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white"
-              >
-                <option value="Normal">Normal</option>
-                <option value="Abnormal">Abnormal</option>
-                <option value="Critical">Critical</option>
-              </select>
+              <h1 className="text-2xl font-bold text-[#172B3A]">
+                {settings?.hospitalName || 'MedNexus Medical Centre'}
+              </h1>
+              <p className="text-xs text-[#64748B]">
+                Department of Clinical Pathology &amp; Diagnostics &middot; NABL Accredited Lab
+              </p>
+              <p className="text-xs text-[#64748B]">{settings?.address || ''}</p>
             </div>
-            <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">Pathologist Remarks</label>
-              <input
-                type="text"
-                placeholder="Clinical impression..."
-                {...resultForm.register('remarks')}
-                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg"
-              />
+            <div className="text-right">
+              <p className="text-xs font-bold uppercase tracking-wider text-[#147F80]">
+                Official Diagnostic Report
+              </p>
+              <p className="text-sm font-mono font-bold mt-1">{reportModalLab.id}</p>
+              <p className="text-xs text-[#64748B]">Sample: {reportModalLab.sampleId}</p>
             </div>
           </div>
-        </form>
-      </Modal>
 
-      {/* View & Print Lab Report Modal */}
-      {viewReport && (
-        <Modal
-          isOpen={Boolean(viewReport)}
-          onClose={() => setViewReport(null)}
-          title={`Laboratory Report · ${viewReport.id}`}
-          size="lg"
-          footer={
-            <>
-              <button
-                type="button"
-                onClick={() => window.print()}
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-navy-900 hover:bg-navy-800 rounded-lg"
-              >
-                <Printer className="w-3.5 h-3.5" />
-                Print Lab Report
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewReport(null)}
-                className="px-4 py-2 text-xs font-medium border border-slate-200 rounded-lg"
-              >
-                Close
-              </button>
-            </>
-          }
-        >
-          <div className="border border-slate-200 rounded-xl p-5 bg-white space-y-4 text-xs">
-            <div className="px-3 py-1.5 rounded bg-amber-50 border border-amber-200 text-amber-800 font-semibold text-center text-[11px]">
-              FICTIONAL SAMPLE LABORATORY REPORT — FOR MEDNEXUS DEMONSTRATION ONLY
+          <div className="grid grid-cols-2 gap-4 bg-[#FAFBFC] p-4 rounded-lg border border-[#E5EDF1] mb-5 text-xs">
+            <div className="space-y-1">
+              <p>
+                <strong>Patient:</strong> {reportModalLab.patientName} ({reportModalLab.patientId})
+              </p>
+              <p>
+                <strong>Age / Gender / Blood:</strong> {reportModalLab.patientAge ?? '--'} yrs /{' '}
+                {reportModalLab.patientGender || '--'} / {reportModalLab.patientBloodGroup || '--'}
+              </p>
+              <p>
+                <strong>Ordering MD:</strong> {reportModalLab.doctorName}
+              </p>
             </div>
-
-            <div className="flex justify-between border-b border-slate-200 pb-3">
-              <div>
-                <h3 className="text-sm font-bold text-navy-900">{settings.hospitalName} — Diagnostics</h3>
-                <p className="text-slate-500">{settings.address}</p>
-              </div>
-              <div className="text-right">
-                <p className="font-mono font-bold">{viewReport.id}</p>
-                <p className="text-slate-500">{formatDate(viewReport.requestDate)}</p>
-              </div>
+            <div className="space-y-1">
+              <p>
+                <strong>Assay Panel:</strong> {reportModalLab.testName} ({reportModalLab.testCode})
+              </p>
+              <p>
+                <strong>Specimen:</strong> {reportModalLab.sampleType}
+              </p>
+              <p>
+                <strong>Interpretation:</strong> {reportModalLab.resultStatus}
+              </p>
             </div>
-
-            <div className="grid grid-cols-2 gap-3 bg-slate-50 p-3 rounded-lg">
-              <div>
-                <span className="text-slate-500">Patient:</span>{' '}
-                <strong>{getPatientById(viewReport.patientId)?.fullName}</strong> ({viewReport.patientId})
-              </div>
-              <div>
-                <span className="text-slate-500">Referred By:</span>{' '}
-                <strong>{getDoctorById(viewReport.doctorId)?.name}</strong>
-              </div>
-              <div>
-                <span className="text-slate-500">Test Panel:</span> <strong>{viewReport.testName}</strong>
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="text-slate-500">Interpretation:</span>
-                <Badge status={viewReport.resultStatus} />
-              </div>
-            </div>
-
-            {viewReport.results && viewReport.results.length > 0 ? (
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="border-b border-slate-200 text-slate-500 uppercase text-[11px]">
-                    <th className="py-2">Parameter</th>
-                    <th className="py-2">Observed Value</th>
-                    <th className="py-2">Unit</th>
-                    <th className="py-2">Reference Range</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {viewReport.results.map((row, idx) => (
-                    <tr key={idx}>
-                      <td className="py-2.5 font-medium text-ink-primary">{row.parameter}</td>
-                      <td className="py-2.5 font-bold text-navy-900">{row.value}</td>
-                      <td className="py-2.5 text-slate-500">{row.unit}</td>
-                      <td className="py-2.5 text-slate-500">{row.referenceRange}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            ) : (
-              <div className="py-8 text-center text-slate-500">
-                Sample results have not been published yet. Status: <strong>{viewReport.testStatus}</strong>.
-              </div>
-            )}
-
-            {viewReport.remarks && (
-              <div className="p-3 rounded-lg bg-slate-50 border border-slate-200">
-                <span className="font-semibold text-ink-primary">Pathologist Remarks: </span>
-                <span className="text-slate-600">{viewReport.remarks}</span>
-              </div>
-            )}
           </div>
-        </Modal>
-      )}
 
-      {/* Printable Mirror for Lab Report */}
-      {viewReport && (
-        <div className="hidden print-only p-8 space-y-4 text-xs">
-          <div className="text-center font-bold border border-slate-400 p-1.5">
-            FICTIONAL SAMPLE LABORATORY REPORT — DEMONSTRATION ONLY
-          </div>
-          <h1 className="text-lg font-bold">{settings.hospitalName} — Central Laboratory</h1>
-          <p>
-            Test ID: {viewReport.id} | Panel: {viewReport.testName} | Date: {formatDate(viewReport.requestDate)}
-          </p>
-          <p>
-            Patient: {getPatientById(viewReport.patientId)?.fullName} | Doctor:{' '}
-            {getDoctorById(viewReport.doctorId)?.name}
-          </p>
-          <table className="w-full border-collapse border border-slate-300">
-            <thead>
-              <tr className="bg-slate-100">
-                <th className="border border-slate-300 p-2 text-left">Parameter</th>
-                <th className="border border-slate-300 p-2 text-left">Result</th>
-                <th className="border border-slate-300 p-2 text-left">Unit</th>
-                <th className="border border-slate-300 p-2 text-left">Reference Range</th>
+          <table className="w-full border border-[#E5EDF1] text-xs mb-6">
+            <thead className="bg-[#172B3A] text-white">
+              <tr>
+                <th className="p-2.5 text-left">Parameter</th>
+                <th className="p-2.5 text-left">Observed Value</th>
+                <th className="p-2.5 text-left">Units</th>
+                <th className="p-2.5 text-left">Reference Interval</th>
               </tr>
             </thead>
             <tbody>
-              {(viewReport.results || []).map((r, i) => (
-                <tr key={i}>
-                  <td className="border border-slate-300 p-2">{r.parameter}</td>
-                  <td className="border border-slate-300 p-2 font-bold">{r.value}</td>
-                  <td className="border border-slate-300 p-2">{r.unit}</td>
-                  <td className="border border-slate-300 p-2">{r.referenceRange}</td>
+              {(reportModalLab.results || []).map((r, i) => (
+                <tr key={i} className="border-t border-[#E5EDF1]">
+                  <td className="p-2.5 font-semibold">{r.parameter}</td>
+                  <td className="p-2.5 font-bold">{r.value}</td>
+                  <td className="p-2.5">{r.unit}</td>
+                  <td className="p-2.5">{r.referenceRange}</td>
                 </tr>
               ))}
             </tbody>
           </table>
-          {viewReport.remarks && <p>Remarks: {viewReport.remarks}</p>}
+
+          {reportModalLab.remarks && (
+            <p className="text-xs bg-[#FAFBFC] p-3 border border-[#E5EDF1] rounded mb-8">
+              <strong>Pathologist Remarks:</strong> {reportModalLab.remarks}
+            </p>
+          )}
+
+          <div className="flex justify-between pt-8 border-t border-[#E5EDF1] text-xs text-[#64748B]">
+            <span>Processed: {reportModalLab.assignedTechnician}</span>
+            <span>Verified: {reportModalLab.verifiedBy || 'Pathology Sign-Off'}</span>
+          </div>
         </div>
       )}
+
+      {/* Main Editorial Workspace Shell */}
+      <div className="no-print space-y-6">
+        <LaboratoryHeader
+          metrics={metrics}
+          activeTab={activeTab}
+          onSelectTab={setActiveTab}
+          onNewRequest={() => openOrderModal()}
+        />
+
+        <LaboratoryNavigation
+          tabs={tabs}
+          activeTab={activeTab}
+          onChange={setActiveTab}
+        />
+
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={activeTab}
+            initial={shouldReduceMotion ? false : { opacity: 0, y: 4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={shouldReduceMotion ? false : { opacity: 0, y: -2 }}
+            transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.16 }}
+          >
+            {activeTab === 'overview' && (
+              <LabOverviewTab
+                hydratedLabs={hydratedLabs}
+                activities={activities}
+                onOpenTab={setActiveTab}
+                onOpenResultsModal={setResultModalLab}
+                onOpenReportModal={setReportModalLab}
+                onViewRequest={(lab) => setDetailDrawerLabId(lab.id)}
+                onOpenCollectionConfirm={openCollectionConfirm}
+                onUpdateLab={updateLabRequest}
+              />
+            )}
+
+            {activeTab === 'queue' && (
+              <DiagnosticRequestTable
+                hydratedLabs={hydratedLabs}
+                onUpdateLab={updateLabRequest}
+                onOpenResultsModal={setResultModalLab}
+                onOpenReportModal={setReportModalLab}
+                onViewRequest={(lab) => setDetailDrawerLabId(lab.id)}
+                onOpenCollectionConfirm={openCollectionConfirm}
+                onBillLab={(r) => billLabRequest(r.id, r.catalog?.fee || 650)}
+                onDeleteLab={setDeleteTarget}
+              />
+            )}
+
+            {activeTab === 'collection' && (
+              <SampleCollectionWorkspace
+                hydratedLabs={hydratedLabs}
+                onUpdateLab={updateLabRequest}
+                onOpenCollectionConfirm={openCollectionConfirm}
+                onViewRequest={(lab) => setDetailDrawerLabId(lab.id)}
+              />
+            )}
+
+            {activeTab === 'processing' && (
+              <TestProcessingTable
+                hydratedLabs={hydratedLabs}
+                onUpdateLab={updateLabRequest}
+                onOpenResultsModal={setResultModalLab}
+              />
+            )}
+
+            {activeTab === 'results' && (
+              <ResultsVerificationTable
+                hydratedLabs={hydratedLabs}
+                settings={settings}
+                onOpenResultsModal={setResultModalLab}
+                onOpenReportModal={setReportModalLab}
+                onVerifyQuick={handleQuickVerify}
+                onRejectRetest={handleRejectRetest}
+              />
+            )}
+
+            {activeTab === 'directory' && (
+              <TestDirectoryTable
+                onOrderTest={(test) => {
+                  setValue('testName', test.name);
+                  openOrderModal(test);
+                }}
+              />
+            )}
+          </motion.div>
+        </AnimatePresence>
+      </div>
+
+      {/* Diagnostic Inspection Drawer */}
+      <DiagnosticDetailsDrawer
+        lab={detailDrawerLab}
+        onClose={() => setDetailDrawerLabId(null)}
+        onUpdateLab={updateLabRequest}
+        onOpenResultsModal={setResultModalLab}
+        onOpenReportModal={setReportModalLab}
+        onOpenCollectionConfirm={openCollectionConfirm}
+        onBillLab={(r) => billLabRequest(r.id, r.catalog?.fee || 650)}
+      />
+
+      {/* Confirm Phlebotomy Sample Collection Modal */}
+      <Modal
+        isOpen={Boolean(collectModalLab)}
+        onClose={() => setCollectModalLab(null)}
+        title={
+          collectModalLab
+            ? `Confirm Specimen Collection · ${collectModalLab.sampleId}`
+            : 'Confirm Sample Collection'
+        }
+        subtitle={
+          collectModalLab
+            ? `${collectModalLab.patientName} (${collectModalLab.patientId}) · ${collectModalLab.testName}`
+            : ''
+        }
+        size="sm"
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" size="sm" onClick={() => setCollectModalLab(null)}>
+              Cancel
+            </Button>
+            <Button
+              variant="primary"
+              size="sm"
+              icon={CheckCircle2}
+              type="submit"
+              form="confirm-collect-form"
+            >
+              Confirm Collection
+            </Button>
+          </div>
+        }
+      >
+        {collectModalLab && (
+          <form
+            id="confirm-collect-form"
+            onSubmit={handleConfirmCollection}
+            className="space-y-3.5 text-xs"
+          >
+            <div className="rounded-lg border border-[#E5EDF1] bg-[#FAFBFC] p-3">
+              <p className="text-[#64748B]">Required Container &amp; Volume</p>
+              <p className="font-semibold text-[#172B3A] mt-0.5">{collectModalLab.sampleType}</p>
+            </div>
+
+            <div>
+              <label className="block font-medium text-[#172B3A] mb-1">
+                Phlebotomist / Drawing Staff
+              </label>
+              <select
+                value={collectStaff}
+                onChange={(e) => setCollectStaff(e.target.value)}
+                className="w-full h-9 px-2.5 text-xs border border-[#E5EDF1] rounded-lg bg-[#FAFBFC] text-[#172B3A]"
+              >
+                {PHLEBOTOMY_STAFF.map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block font-medium text-[#172B3A] mb-1">Collection Timestamp</label>
+              <input
+                type="text"
+                value={collectTime}
+                onChange={(e) => setCollectTime(e.target.value)}
+                className="w-full h-9 px-3 text-xs font-mono border border-[#E5EDF1] rounded-lg bg-white text-[#172B3A]"
+              />
+            </div>
+
+            <label className="flex items-center gap-2 text-xs text-[#172B3A] cursor-pointer pt-1">
+              <input
+                type="checkbox"
+                checked={autoSendToRun}
+                onChange={(e) => setAutoSendToRun(e.target.checked)}
+                className="rounded border-[#CBD5E1] text-[#147F80] focus:ring-[#147F80]"
+              />
+              <span>Pass Pre-Analytical QC &amp; route immediately to Analyzer Run</span>
+            </label>
+          </form>
+        )}
+      </Modal>
+
+      {/* New Diagnostic Requisition Modal */}
+      <Modal
+        isOpen={reqModalOpen}
+        onClose={() => setReqModalOpen(false)}
+        title="New Laboratory Test Requisition"
+        subtitle="Create a diagnostic order linked to patient chart and specimen workflow."
+        size="md"
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" size="sm" onClick={() => setReqModalOpen(false)}>
+              Cancel
+            </Button>
+            <Button variant="primary" size="sm" type="submit" form="create-lab-req-form">
+              Submit Requisition
+            </Button>
+          </div>
+        }
+      >
+        <form
+          id="create-lab-req-form"
+          onSubmit={handleSubmit(onCreateRequisition)}
+          className="space-y-4"
+        >
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div>
+              <label className="block text-xs font-medium text-[#172B3A] mb-1">Patient *</label>
+              <select
+                {...register('patientId', { required: true })}
+                className="w-full h-9 px-3 text-xs border border-[#E5EDF1] rounded-lg bg-[#FAFBFC] text-[#172B3A] focus:outline-none focus:border-[#147F80]"
+              >
+                {patients.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.fullName} ({p.id})
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-[#172B3A] mb-1">
+                Ordering Physician *
+              </label>
+              <select
+                {...register('doctorId', { required: true })}
+                className="w-full h-9 px-3 text-xs border border-[#E5EDF1] rounded-lg bg-[#FAFBFC] text-[#172B3A] focus:outline-none focus:border-[#147F80]"
+              >
+                {doctors.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+            <div className="sm:col-span-2">
+              <label className="block text-xs font-medium text-[#172B3A] mb-1">
+                Diagnostic Panel *
+              </label>
+              <select
+                {...register('testName', { required: true })}
+                className="w-full h-9 px-3 text-xs border border-[#E5EDF1] rounded-lg bg-[#FAFBFC] text-[#172B3A] focus:outline-none focus:border-[#147F80]"
+              >
+                {LAB_TEST_CATALOG.map((c) => (
+                  <option key={c.code} value={c.name}>
+                    [{c.code}] {c.name} ({c.department})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-[#172B3A] mb-1">Priority</label>
+              <select
+                {...register('priority')}
+                className="w-full h-9 px-3 text-xs border border-[#E5EDF1] rounded-lg bg-[#FAFBFC] text-[#172B3A] focus:outline-none focus:border-[#147F80]"
+              >
+                <option value="Routine">Routine</option>
+                <option value="Urgent">Urgent</option>
+                <option value="STAT">STAT (Immediate)</option>
+              </select>
+            </div>
+          </div>
+
+          {selectedCatalogMeta && (
+            <div className="rounded-xl border border-[#E5EDF1] bg-[#FAFBFC] p-3 text-xs text-[#64748B] space-y-1">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span>
+                  Specimen: <strong className="text-[#172B3A]">{selectedCatalogMeta.specimen}</strong>
+                </span>
+                <span>
+                  TAT: <strong className="text-[#147F80]">{selectedCatalogMeta.tat}</strong>
+                </span>
+              </div>
+              <p>
+                Analyzer: <strong className="text-[#172B3A]">{selectedCatalogMeta.analyzer}</strong> &middot;{' '}
+                Reference: <span className="tabular-nums">{selectedCatalogMeta.referenceSummary}</span>
+              </p>
+            </div>
+          )}
+        </form>
+      </Modal>
+
+      {/* Modular Result Entry & Clinical Verification Modal */}
+      <ResultEntryModal
+        lab={resultModalLab}
+        onClose={() => setResultModalLab(null)}
+        onSave={handleSaveResults}
+      />
+
+      {/* Formal Medical Report Preview Modal */}
+      <Modal
+        isOpen={Boolean(reportModalLab)}
+        onClose={() => setReportModalLab(null)}
+        title={reportModalLab ? `Diagnostic Report · ${reportModalLab.id}` : 'Report Preview'}
+        subtitle={
+          reportModalLab
+            ? `${reportModalLab.patientName} (${reportModalLab.patientId}) · ${reportModalLab.testName}`
+            : ''
+        }
+        size="lg"
+        footer={
+          reportModalLab && (
+            <div className="flex justify-end gap-2">
+              <Button variant="secondary" size="sm" onClick={() => setReportModalLab(null)}>
+                Close
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
+                icon={Printer}
+                onClick={() => handlePrintReport(reportModalLab)}
+              >
+                Print Report
+              </Button>
+              <Button
+                variant="primary"
+                size="sm"
+                icon={Download}
+                onClick={() => downloadLabReportPDF(reportModalLab, settings)}
+              >
+                Download PDF
+              </Button>
+            </div>
+          )
+        }
+      >
+        {reportModalLab && (
+          <div className="space-y-4">
+            <div className="rounded-xl border border-[#E5EDF1] bg-[#FAFBFC] p-4 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div className="space-y-1">
+                <p className="text-[#64748B]">
+                  Patient:{' '}
+                  <strong className="text-[#172B3A]">
+                    {reportModalLab.patientName} ({reportModalLab.patientId})
+                  </strong>
+                </p>
+                <p className="text-[#64748B]">
+                  Demographics:{' '}
+                  <strong className="text-[#172B3A]">
+                    {reportModalLab.patientAge ?? '--'} yrs / {reportModalLab.patientGender || '--'}
+                  </strong>
+                </p>
+                <p className="text-[#64748B]">
+                  Ordering MD: <strong className="text-[#172B3A]">{reportModalLab.doctorName}</strong>
+                </p>
+              </div>
+              <div className="space-y-1">
+                <p className="text-[#64748B]">
+                  Assay Panel: <strong className="text-[#172B3A]">{reportModalLab.testName}</strong>
+                </p>
+                <p className="text-[#64748B]">
+                  Specimen ID:{' '}
+                  <strong className="font-mono text-[#172B3A]">{reportModalLab.sampleId}</strong> (
+                  {formatDate(reportModalLab.requestDate)})
+                </p>
+                <p className="text-[#64748B]">
+                  Interpretation:{' '}
+                  <strong
+                    className={
+                      reportModalLab.resultStatus === 'Critical'
+                        ? 'text-[#DC2626]'
+                        : reportModalLab.resultStatus === 'Abnormal'
+                        ? 'text-[#B45309]'
+                        : 'text-[#147F80]'
+                    }
+                  >
+                    {reportModalLab.resultStatus}
+                  </strong>
+                </p>
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-[#E5EDF1] overflow-hidden">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-[#172B3A] text-white">
+                  <tr>
+                    <th className="px-3.5 py-2.5 font-semibold">Parameter</th>
+                    <th className="px-3.5 py-2.5 font-semibold">Measured Value</th>
+                    <th className="px-3.5 py-2.5 font-semibold">Units</th>
+                    <th className="px-3.5 py-2.5 font-semibold">Reference Interval</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#EEF2F5] bg-white">
+                  {(reportModalLab.results || []).map((row, idx) => (
+                    <tr key={idx}>
+                      <td className="px-3.5 py-2.5 font-medium text-[#172B3A]">{row.parameter}</td>
+                      <td
+                        className={`px-3.5 py-2.5 font-bold tabular-nums ${
+                          reportModalLab.resultStatus === 'Critical'
+                            ? 'text-[#DC2626]'
+                            : reportModalLab.resultStatus === 'Abnormal'
+                            ? 'text-[#B45309]'
+                            : 'text-[#172B3A]'
+                        }`}
+                      >
+                        {row.value}
+                      </td>
+                      <td className="px-3.5 py-2.5 text-[#64748B]">{row.unit}</td>
+                      <td className="px-3.5 py-2.5 text-[#64748B] tabular-nums">
+                        {row.referenceRange}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {reportModalLab.remarks && (
+              <div className="rounded-xl border border-[#E5EDF1] bg-[#FAFBFC] px-3.5 py-2.5 text-xs text-[#64748B]">
+                <strong className="text-[#172B3A]">Pathologist Remarks:</strong>{' '}
+                {reportModalLab.remarks}
+              </div>
+            )}
+
+            <div className="flex items-center justify-between text-[11px] text-[#64748B] pt-1">
+              <span>Technologist: {reportModalLab.assignedTechnician}</span>
+              <span>
+                Signed Off By: {reportModalLab.verifiedBy || 'Dr. S. Subramanian (MD Pathology)'}
+              </span>
+            </div>
+          </div>
+        )}
+      </Modal>
 
       <ConfirmDialog
         isOpen={Boolean(deleteTarget)}
         onClose={() => setDeleteTarget(null)}
-        onConfirm={() => deleteTarget && deleteLabRequest(deleteTarget.id)}
-        title="Cancel Lab Request"
-        message={`Remove laboratory order ${deleteTarget?.id} (${deleteTarget?.testName})?`}
-        confirmLabel="Remove Order"
+        onConfirm={() => {
+          if (deleteTarget) deleteLabRequest(deleteTarget.id);
+        }}
+        title="Delete Diagnostic Requisition"
+        message={
+          deleteTarget
+            ? `Are you sure you want to remove ${deleteTarget.testName} requisition (${deleteTarget.id}) for ${deleteTarget.patientName}?`
+            : ''
+        }
+        confirmLabel="Delete Requisition"
+        variant="danger"
       />
-    </div>
+    </AdminPage>
   );
 }
-

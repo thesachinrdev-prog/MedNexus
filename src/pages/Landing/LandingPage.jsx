@@ -10,8 +10,9 @@ import ToastContainer from '../../components/common/ToastContainer';
 
 export default function LandingPage() {
   return (
-    <div className="min-h-screen bg-[#FAFBFC] text-[#172B3A] flex flex-col">
+    <div className="min-h-screen flex flex-col bg-[#FAFBFC] text-[#172B3A] font-sans selection:bg-[#147F80]/15 selection:text-[#172B3A] overflow-x-clip">
       <LandingNavbar />
+
       <main className="flex-1">
         <HeroSection />
         <TrustedHealthcareCarousel />
@@ -20,6 +21,7 @@ export default function LandingPage() {
         <SolutionsAndWorkflowSection />
         <HighlightsAndFooterSection />
       </main>
+
       <ToastContainer />
     </div>
   );

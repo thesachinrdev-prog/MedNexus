@@ -25,8 +25,11 @@ import {
   Clock,
   FolderOpen,
   Download,
+  UserPlus,
 } from 'lucide-react';
 import { useHospital } from '../../context/HospitalContext';
+import { useUser } from '../../context/UserContext';
+import { CARE_PRIORITIES } from '../../data/mockClinicalAlerts';
 import Avatar from '../../components/common/Avatar';
 import Badge from '../../components/common/Badge';
 import Button from '../../components/common/Button';
@@ -72,6 +75,7 @@ export default function PatientProfilePage() {
     settings,
     patients,
     doctors,
+    staff,
     departments,
     beds,
     appointments,
@@ -82,12 +86,15 @@ export default function PatientProfilePage() {
     prescriptions,
     procedures,
     healthMeasurements,
+    clinicalAlerts = [],
     getDoctorById,
     updatePatient,
+    updatePatientCarePriority,
     registerOPVisit,
     admitPatient,
     addToast,
   } = useHospital();
+  const { currentUser } = useUser();
 
   const patient = patients.find((p) => p.id === patientId);
   const [activeTab, setActiveTab] = useState('overview');
@@ -95,6 +102,12 @@ export default function PatientProfilePage() {
   const [bookAptOpen, setBookAptOpen] = useState(false);
   const [opOpen, setOpOpen] = useState(false);
   const [admitOpen, setAdmitOpen] = useState(false);
+  const [careDraft, setCareDraft] = useState({
+    carePriority: patient?.carePriority || 'NORMAL',
+    careInstructions: patient?.careInstructions || '',
+    assignedDoctorId: patient?.assignedDoctorId || '',
+    assignedNurseId: patient?.assignedNurseId || '',
+  });
 
   const availableBeds = useMemo(
     () => beds.filter((b) => b.status === 'Available' || b.status === 'Reserved'),
@@ -209,6 +222,17 @@ export default function PatientProfilePage() {
 
     const totalBilled = patInv.reduce((s, i) => s + (Number(i.totalAmount) || 0), 0);
     const totalPaid = patInv.reduce((s, i) => s + (Number(i.paidAmount) || 0), 0);
+    const patAlerts = clinicalAlerts.filter((a) => a.patientId === patient.id);
+    const activePatAlerts = patAlerts.filter((a) => a.status !== 'RESOLVED');
+    const attentionHistory = patAlerts
+      .flatMap((a) =>
+        (a.auditHistory || []).map((ev) => ({
+          ...ev,
+          alertId: a.id,
+          alertTitle: a.title,
+        }))
+      )
+      .sort((a, b) => String(b.timestamp).localeCompare(String(a.timestamp)));
 
     return {
       patApts,
@@ -223,8 +247,11 @@ export default function PatientProfilePage() {
       timeline,
       totalBilled,
       totalPaid,
+      patAlerts,
+      activePatAlerts,
+      attentionHistory,
     };
-  }, [patient, appointments, opVisits, admissions, invoices, labRequests, prescriptions, procedures, healthMeasurements, getDoctorById]);
+  }, [patient, appointments, opVisits, admissions, invoices, labRequests, prescriptions, procedures, healthMeasurements, clinicalAlerts, getDoctorById]);
 
   if (!patient) {
     return (
@@ -325,56 +352,71 @@ export default function PatientProfilePage() {
       </div>
 
       {/* Patient EHR Header */}
-      <div className="bg-white rounded-xl border border-[#E5EDF1] p-5 sm:p-6">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-5">
+      <div className="rounded-2xl bg-gradient-to-r from-[#102630] via-[#172B3A] to-[#124549] border border-[#224354] p-5 sm:p-6 text-white shadow-[0_14px_34px_-16px_rgba(16,38,48,0.45)]">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
           <div className="flex items-start sm:items-center gap-4">
-            <Avatar name={patient.fullName} src={patient.photo} size="xl" />
-            <div className="space-y-1">
-              <div className="flex items-center gap-2.5 flex-wrap">
-                <h1 className="text-xl font-semibold text-[#172B3A]">{patient.fullName}</h1>
-                <span className="font-mono text-xs font-semibold px-2 py-0.5 rounded bg-[#F0FDFA] text-[#147F80] border border-[#CCFBF1]">
+            <div className="rounded-full p-0.5 ring-2 ring-[#2DD4BF]/40 shrink-0">
+              <Avatar name={patient.fullName} src={patient.photo} size="xl" />
+            </div>
+            <div className="space-y-1.5 min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h1 className="text-[20px] sm:text-[22px] font-semibold tracking-[-0.02em] text-white">
+                  {patient.fullName}
+                </h1>
+                <span className="font-mono text-xs font-semibold px-2 py-0.5 rounded-md bg-white/15 text-[#5EEAD4] border border-white/15">
                   {patient.id}
                 </span>
                 <Badge status={patient.status} />
+                <Badge status={patient.carePriority || 'NORMAL'} />
               </div>
-              <p className="text-xs text-[#64748B]">
+              <p className="text-xs text-[#CBD5E1]">
                 {calculateAge(patient.dob)} Years · {patient.gender} · Blood Group{' '}
-                <strong className="text-[#DC6262]">{patient.bloodGroup}</strong> · Registered{' '}
+                <strong className="text-[#FCA5A5]">{patient.bloodGroup}</strong> · Registered{' '}
                 {formatDate(patient.registrationDate || patient.registeredDate)}
               </p>
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1 text-xs text-[#64748B]">
-                <span className="inline-flex items-center gap-1.5 text-[#172B3A]">
-                  <Phone className="w-3.5 h-3.5 text-[#147F80]" />
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-0.5 text-xs text-[#CBD5E1]">
+                <span className="inline-flex items-center gap-1.5 text-white font-medium tabular-nums">
+                  <Phone className="w-3.5 h-3.5 text-[#5EEAD4]" />
                   {patient.phone}
                 </span>
                 {patient.email && (
                   <span className="inline-flex items-center gap-1.5">
-                    <Mail className="w-3.5 h-3.5 text-[#147F80]" />
+                    <Mail className="w-3.5 h-3.5 text-[#5EEAD4]" />
                     {patient.email}
+                  </span>
+                )}
+                {patient.allergies && (
+                  <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-[#D97706]/25 border border-[#FBBF24]/35 text-[#FDE68A] text-[11px] font-medium">
+                    <ShieldAlert className="w-3 h-3" />
+                    Allergy: {patient.allergies}
                   </span>
                 )}
               </div>
             </div>
           </div>
 
-          <div className="grid grid-cols-4 gap-4 border-t md:border-t-0 md:border-l border-[#E5EDF1] pt-4 md:pt-0 md:pl-6 shrink-0 text-xs">
-            <div>
-              <p className="text-[#64748B]">Consults</p>
-              <p className="text-lg font-semibold text-[#172B3A] tabular-nums">{patientData.consultations.length}</p>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 shrink-0 text-xs">
+            <div className="rounded-xl bg-white/10 border border-white/15 px-3.5 py-2.5">
+              <p className="text-[11px] text-[#94A3B8]">Consults</p>
+              <p className="text-lg font-semibold text-white tabular-nums mt-0.5">
+                {patientData.consultations.length}
+              </p>
             </div>
-            <div>
-              <p className="text-[#64748B]">Active Rx</p>
-              <p className="text-lg font-semibold text-[#147F80] tabular-nums">
+            <div className="rounded-xl bg-white/10 border border-white/15 px-3.5 py-2.5">
+              <p className="text-[11px] text-[#94A3B8]">Active Rx</p>
+              <p className="text-lg font-semibold text-[#5EEAD4] tabular-nums mt-0.5">
                 {patientData.patRx.filter((r) => r.status === 'Active').length}
               </p>
             </div>
-            <div>
-              <p className="text-[#64748B]">Labs</p>
-              <p className="text-lg font-semibold text-[#172B3A] tabular-nums">{patientData.patLabs.length}</p>
+            <div className="rounded-xl bg-white/10 border border-white/15 px-3.5 py-2.5">
+              <p className="text-[11px] text-[#94A3B8]">Labs</p>
+              <p className="text-lg font-semibold text-white tabular-nums mt-0.5">
+                {patientData.patLabs.length}
+              </p>
             </div>
-            <div>
-              <p className="text-[#64748B]">Balance Due</p>
-              <p className="text-lg font-semibold text-[#E5A23C] tabular-nums">
+            <div className="rounded-xl bg-white/10 border border-white/15 px-3.5 py-2.5">
+              <p className="text-[11px] text-[#94A3B8]">Balance Due</p>
+              <p className="text-lg font-semibold text-[#FDE68A] tabular-nums mt-0.5">
                 {formatINR(Math.max(0, patientData.totalBilled - patientData.totalPaid))}
               </p>
             </div>
@@ -383,7 +425,7 @@ export default function PatientProfilePage() {
       </div>
 
       {/* 9-Tab Clinical Navigation & Content */}
-      <div className="bg-white rounded-xl border border-[#E5EDF1] overflow-hidden">
+      <div className="bg-white rounded-[12px] border border-[#E5EDF1] shadow-[0_1px_2px_rgba(23,43,58,0.03)] overflow-hidden">
         <div className="border-b border-[#E5EDF1] overflow-x-auto bg-[#FAFBFC]">
           <div className="flex min-w-max px-2">
             {visibleTabs.map((tab) => {
@@ -535,6 +577,127 @@ export default function PatientProfilePage() {
 
               {/* Secondary Clinical & Personal Sidebar (4 cols) */}
               <div className="lg:col-span-4 space-y-4">
+                {/* Care Classification & Assigned Care Team */}
+                <div className="p-4 rounded-xl border border-[#E5EDF1] bg-white space-y-3 text-xs">
+                  <div className="flex items-center justify-between border-b border-[#E5EDF1] pb-2">
+                    <h4 className="font-semibold text-[#172B3A]">Care Classification &amp; Team</h4>
+                    <Badge status={patient.carePriority || 'NORMAL'} />
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <p className="text-[#64748B]">Assigned Doctor</p>
+                      <p className="font-medium text-[#172B3A] mt-0.5">
+                        {getDoctorById(patient.assignedDoctorId)?.name || 'Unassigned'}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-[#64748B]">Assigned Nurse</p>
+                      <p className="font-medium text-[#172B3A] mt-0.5">
+                        {staff.find((s) => s.id === patient.assignedNurseId)?.name || 'Unassigned'}
+                      </p>
+                    </div>
+                  </div>
+                  {patient.careInstructions && (
+                    <div className="p-2.5 rounded-lg bg-[#F0FDFA] border border-[#CCFBF1] text-[11.5px] text-[#172B3A]">
+                      <span className="font-semibold text-[#147F80]">Special Care Instructions: </span>
+                      {patient.careInstructions}
+                    </div>
+                  )}
+
+                  {(isAdmin || isDoctor) && (
+                    <div className="pt-2 border-t border-[#F1F5F7] space-y-2">
+                      <div className="grid grid-cols-2 gap-2">
+                        <select
+                          value={careDraft.carePriority}
+                          onChange={(e) => setCareDraft((d) => ({ ...d, carePriority: e.target.value }))}
+                          aria-label="Care priority"
+                          className="px-2 py-1.5 text-xs bg-[#FAFBFC] border border-[#E5EDF1] rounded-lg"
+                        >
+                          {CARE_PRIORITIES.map((cp) => (
+                            <option key={cp} value={cp}>{cp}</option>
+                          ))}
+                        </select>
+                        <select
+                          value={careDraft.assignedNurseId}
+                          onChange={(e) => setCareDraft((d) => ({ ...d, assignedNurseId: e.target.value }))}
+                          aria-label="Assigned nurse"
+                          className="px-2 py-1.5 text-xs bg-[#FAFBFC] border border-[#E5EDF1] rounded-lg"
+                        >
+                          <option value="">Assign Nurse...</option>
+                          {staff.map((s) => (
+                            <option key={s.id} value={s.id}>{s.name}</option>
+                          ))}
+                        </select>
+                      </div>
+                      <input
+                        type="text"
+                        value={careDraft.careInstructions}
+                        onChange={(e) => setCareDraft((d) => ({ ...d, careInstructions: e.target.value }))}
+                        placeholder="Document care monitoring instructions..."
+                        className="w-full px-2.5 py-1.5 text-xs bg-[#FAFBFC] border border-[#E5EDF1] rounded-lg"
+                      />
+                      <Button
+                        size="xs"
+                        className="w-full"
+                        onClick={() =>
+                          updatePatientCarePriority(patient.id, {
+                            ...careDraft,
+                            assignedDoctorId: careDraft.assignedDoctorId || patient.assignedDoctorId || doctors[0]?.id,
+                            recordedBy: currentUser?.name || 'Clinical Staff',
+                            recordedRole: currentUser?.label || 'Clinician',
+                          })
+                        }
+                      >
+                        Update Care Priority
+                      </Button>
+                    </div>
+                  )}
+                </div>
+
+                {/* Active Clinical Alerts & Attention History */}
+                <div className="p-4 rounded-xl border border-[#E5EDF1] bg-[#FAFBFC] space-y-2.5 text-xs">
+                  <div className="flex items-center justify-between border-b border-[#E5EDF1] pb-2">
+                    <h4 className="font-semibold text-[#172B3A]">Clinical Alerts ({patientData.activePatAlerts.length})</h4>
+                    {isAdmin && (
+                      <button
+                        type="button"
+                        onClick={() => navigate('/admin/clinical-alerts')}
+                        className="text-[11px] font-medium text-[#147F80] hover:underline"
+                      >
+                        Alerts Centre
+                      </button>
+                    )}
+                  </div>
+                  {patientData.activePatAlerts.length === 0 ? (
+                    <p className="text-[#64748B]">No active clinical alerts for this patient.</p>
+                  ) : (
+                    <div className="space-y-2">
+                      {patientData.activePatAlerts.map((al) => (
+                        <div key={al.id} className="p-2.5 rounded-lg bg-white border border-[#FECACA] space-y-1">
+                          <div className="flex items-center justify-between gap-1.5">
+                            <span className="font-semibold text-[#172B3A] truncate">{al.title}</span>
+                            <Badge status={al.status} />
+                          </div>
+                          <p className="text-[11px] text-[#64748B]">{al.description}</p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {patientData.attentionHistory.length > 0 && (
+                    <div className="pt-2 border-t border-[#E5EDF1] space-y-1.5">
+                      <p className="text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[#64748B]">
+                        Clinical Attention History
+                      </p>
+                      {patientData.attentionHistory.slice(0, 4).map((ev, i) => (
+                        <div key={`${ev.alertId}-${i}`} className="text-[11px] text-[#64748B]">
+                          <strong className="text-[#172B3A]">{ev.status}</strong> · {ev.by} ({dayjs(ev.timestamp).format('DD MMM, hh:mm A')})
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
                 <div className="p-4 rounded-xl border border-[#FDE68A] bg-[#FFFBEB] space-y-1.5">
                   <p className="text-xs font-semibold text-[#92400E] flex items-center gap-1.5">
                     <ShieldAlert className="w-4 h-4 text-[#E5A23C]" />
@@ -850,7 +1013,7 @@ export default function PatientProfilePage() {
                           <td className="py-3 pr-4 text-[#64748B]">{formatDate(inv.invoiceDate)}</td>
                           <td className="py-3 pr-4 font-semibold tabular-nums">{formatINR(inv.totalAmount)}</td>
                           <td className="py-3 pr-4 text-[#16A37A] font-medium tabular-nums">{formatINR(inv.paidAmount)}</td>
-                          <td className="py-3 pr-4 text-[#DC6262] font-semibold tabular-nums">{formatINR(due)}</td>
+                          <td className="py-3 pr-4 text-[#DC5353] font-semibold tabular-nums">{formatINR(due)}</td>
                           <td className="py-3"><Badge status={inv.paymentStatus} /></td>
                         </tr>
                       );
@@ -862,74 +1025,81 @@ export default function PatientProfilePage() {
           )}
 
           {/* 9. DOCUMENTS TAB */}
-          {activeTab === 'documents' && (
-            <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-[#64748B]">
-                  Clinical Documents &amp; Generated Reports
-                </h3>
-                <Button size="xs" icon={Download} onClick={handlePrintSummary}>
-                  Download Full Clinical PDF
-                </Button>
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-                {[
-                  ...patientData.patLabs.map((l) => ({
-                    id: `doc-${l.id}`,
-                    title: `${l.testName} Diagnostic Report`,
-                    category: 'Laboratory Report',
-                    date: l.requestDate,
-                    meta: `${l.testStatus} · ${l.resultStatus}`,
-                  })),
-                  ...patientData.patRx.map((r) => ({
-                    id: `doc-${r.id}`,
-                    title: `Prescription ${r.id} — ${r.medication}`,
-                    category: 'Medication Rx',
-                    date: r.prescribedDate,
-                    meta: `${r.dosage} · ${r.duration}`,
-                  })),
-                  ...patientData.patIp
-                    .filter((a) => a.status === 'Discharged')
-                    .map((a) => ({
-                      id: `doc-${a.id}`,
-                      title: `Discharge Summary (${a.id})`,
-                      category: 'Discharge Summary',
-                      date: a.actualDischargeDate || a.admissionDate,
-                      meta: `${a.ward} · ${a.diagnosis}`,
-                    })),
-                  ...patientData.patProcs.map((pr) => ({
-                    id: `doc-${pr.id}`,
-                    title: pr.supportingDocument || pr.procedureName,
-                    category: 'Procedure Report',
-                    date: pr.date,
-                    meta: pr.outcome,
-                  })),
-                ].map((docItem) => (
-                  <div
-                    key={docItem.id}
-                    className="p-3.5 rounded-xl border border-[#E5EDF1] bg-[#FAFBFC] flex items-center justify-between gap-3"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <FileText className="w-4 h-4 text-[#147F80] shrink-0" />
-                      <div className="min-w-0">
-                        <p className="font-semibold text-[#172B3A] truncate">{docItem.title}</p>
-                        <p className="text-[11px] text-[#64748B] truncate">
-                          {docItem.category} · {formatDate(docItem.date)} · {docItem.meta}
-                        </p>
+          {activeTab === 'documents' && (() => {
+            const docs = [
+              ...patientData.patLabs.map((l) => ({
+                id: `doc-${l.id}`,
+                title: `${l.testName} Diagnostic Report`,
+                category: 'Laboratory Report',
+                date: l.requestDate,
+                meta: `${l.testStatus} · ${l.resultStatus}`,
+              })),
+              ...patientData.patRx.map((r) => ({
+                id: `doc-${r.id}`,
+                title: `Prescription ${r.id} — ${r.medication}`,
+                category: 'Medication Rx',
+                date: r.prescribedDate,
+                meta: `${r.dosage} · ${r.duration}`,
+              })),
+              ...patientData.patIp
+                .filter((a) => a.status === 'Discharged')
+                .map((a) => ({
+                  id: `doc-${a.id}`,
+                  title: `Discharge Summary (${a.id})`,
+                  category: 'Discharge Summary',
+                  date: a.actualDischargeDate || a.admissionDate,
+                  meta: `${a.ward} · ${a.diagnosis}`,
+                })),
+              ...patientData.patProcs.map((pr) => ({
+                id: `doc-${pr.id}`,
+                title: pr.supportingDocument || pr.procedureName,
+                category: 'Procedure Report',
+                date: pr.date,
+                meta: pr.outcome,
+              })),
+            ];
+            return (
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-[#64748B]">
+                    Clinical Documents &amp; Generated Reports ({docs.length})
+                  </h3>
+                  <Button size="xs" icon={Download} onClick={handlePrintSummary}>
+                    Download Full Clinical PDF
+                  </Button>
+                </div>
+                {docs.length === 0 ? (
+                  <EmptyState title="No clinical documents" description="Lab reports, prescriptions, procedures, and discharge summaries appear here." />
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                    {docs.map((docItem) => (
+                      <div
+                        key={docItem.id}
+                        className="p-3.5 rounded-xl border border-[#E5EDF1] bg-[#F7F9FA] flex items-center justify-between gap-3"
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <FileText className="w-4 h-4 text-[#147F80] shrink-0" />
+                          <div className="min-w-0">
+                            <p className="font-semibold text-[#172B3A] truncate">{docItem.title}</p>
+                            <p className="text-[11px] text-[#64748B] truncate">
+                              {docItem.category} · {formatDate(docItem.date)} · {docItem.meta}
+                            </p>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={handlePrintSummary}
+                          className="px-2.5 py-1 rounded-md border border-[#E5EDF1] bg-white text-[11px] font-medium text-[#147F80] hover:bg-[#F0FDFA] shrink-0"
+                        >
+                          Export PDF
+                        </button>
                       </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={handlePrintSummary}
-                      className="px-2.5 py-1 rounded-md border border-[#E5EDF1] bg-white text-[11px] font-medium text-[#147F80] hover:bg-[#F0FDFA] shrink-0"
-                    >
-                      Export PDF
-                    </button>
+                    ))}
                   </div>
-                ))}
+                )}
               </div>
-            </div>
-          )}
+            );
+          })()}
         </motion.div>
       </div>
 

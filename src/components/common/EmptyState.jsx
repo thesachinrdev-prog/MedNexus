@@ -18,10 +18,10 @@ export default function EmptyState({
       transition={{ duration: 0.22, ease: EASE_OUT }}
       className="flex flex-col items-center justify-center py-12 px-4 text-center"
     >
-      <div className="w-12 h-12 rounded-xl bg-[#F1F6F9] border border-[#E5EDF1] flex items-center justify-center text-[#64748B] mb-3">
-        <Icon className="w-6 h-6" />
+      <div className="w-11 h-11 rounded-xl bg-[#F1F5F7] border border-[#E5EDF1] flex items-center justify-center text-[#64748B] mb-3">
+        <Icon className="w-5 h-5" />
       </div>
-      <h4 className="text-sm font-semibold text-[#142B3B]">{title}</h4>
+      <h4 className="text-sm font-semibold text-[#172B3A]">{title}</h4>
       <p className="text-xs text-[#64748B] mt-1 max-w-sm leading-relaxed">{description}</p>
       {actionLabel && onAction && (
         <Button size="sm" onClick={onAction} className="mt-4">
